@@ -1,0 +1,205 @@
+// The lq2 record is extended in place. Preserve unrecognised fields and purchase
+// arrays so moving to the journal never spends (or refunds) historical leaves.
+export const KEY = 'lq2';
+export const BACKUP = 'lq2.before-journal';
+export const TYPES = ['Writing', 'Editing', 'Planning'];
+export const COST = {plant: 20, rug: 35, lamp: 45, shelf: 70, cat: 90, desk: 110, art: 55, curtain: 60};
+export const RANKS = [
+  [100, 'First Quill'], [1000, 'Ink Sprout'], [5000, 'Story Gardener'],
+  [10000, 'Storyteller'], [25000, 'Worldbuilder'], [50000, 'Master Quill'],
+  [100000, 'Literary Legend']
+];
+export const STAGES = [
+  {name: 'First blossom', image: 'rose', at: 0},
+  {name: 'In bloom', image: 'bloom', at: 1000},
+  {name: 'Butterfly visitor', image: 'butterfly', at: 5000},
+  {name: 'Rose hips', image: 'hips', at: 25000}
+];
+
+const integer = (n, min = 0, max = Number.MAX_SAFE_INTEGER) =>
+  Number.isSafeInteger(n) && n >= min && n <= max;
+const string = value => typeof value === 'string';
+const nonempty = value => string(value) && !!value.trim();
+const optional = (value, test) => value === undefined || test(value);
+
+export function dayKey(d = new Date()) {
+  const pad = n => String(n).padStart(2, '0');
+  return [d.getFullYear(), pad(d.getMonth() + 1), pad(d.getDate())].join('-');
+}
+
+export function validDay(day) {
+  return string(day) && /^\d{4}-\d\d-\d\d$/.test(day)
+    && dayKey(new Date(day + 'T12:00:00')) === day;
+}
+
+export function sessionDay(log) {
+  if (log.day) return log.day;
+  if (log.stamp !== undefined) return dayKey(new Date(log.stamp));
+  // The earliest saves only have a locale-specific string. Avoid guessing
+  // month/day order. Match a known day using the browser's locale instead.
+  return validDay(log.date) ? log.date : null;
+}
+
+export function weekOf(now = new Date()) {
+  const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 12);
+  monday.setDate(monday.getDate() - (now.getDay() + 6) % 7);
+  return Array.from({length: 7}, (_, i) => {
+    const date = new Date(monday);
+    date.setDate(monday.getDate() + i);
+    return {key: dayKey(date), date};
+  });
+}
+
+export function calendar(logs, now = new Date()) {
+  const days = weekOf(now);
+  for (const day of days) {
+    const label = day.date.toLocaleDateString();
+    const sessions = logs.filter(log => {
+      const key = sessionDay(log);
+      return key ? key === day.key : log.date === label;
+    });
+    Object.assign(day, totals(sessions));
+  }
+  return days;
+}
+
+export function rewardFor(type, n) {
+  return Math.max(1, Math.floor(n / (type === 'Writing' ? 20 : 2)));
+}
+
+export function totals(logs) {
+  const result = {Writing: 0, Editing: 0, Planning: 0, sessions: logs.length, leaves: 0, best: 0};
+  for (const log of logs) {
+    result[log.type] += log.n;
+    result.leaves += log.reward;
+    if (log.type === 'Writing') result.best = Math.max(result.best, log.n);
+  }
+  result.minutes = result.Editing + result.Planning;
+  return result;
+}
+
+export function garden(s) {
+  const all = totals(s.logs);
+  const spent = Object.entries(COST).reduce((sum, [key, cost]) => sum + (s.owned.includes(key) ? cost : 0), 0);
+  const balance = 30 + all.leaves + 100 * s.books.length - spent;
+  const growth = all.Writing + 10 * all.minutes;
+  const stage = STAGES.findLastIndex(item => item.at <= growth);
+  const rank = RANKS.findLast(([n]) => n <= all.Writing)?.[1] || 'New writer';
+  const specimens = [
+    {image: 'lavender', name: 'Lavender', earned: all.minutes >= 30, need: '30 minutes editing or planning'},
+    {image: 'forget', name: 'Forget-me-not', earned: all.Writing >= 10000, need: '10,000 words written'},
+    {image: 'poppy', name: 'California poppy', earned: s.books.length > 0, need: 'Finish a manuscript'}
+  ];
+  return {all, balance, growth, stage, rank, specimens};
+}
+
+export function current(s) {
+  return s.projects.find(p => p.id === s.activeId);
+}
+
+export function activeLogs(s) {
+  return s.logs.filter(log => !log.archived && log.projectId === s.activeId);
+}
+
+export function selectProject(s, id) {
+  s.activeId = id;
+  const {title, goal} = current(s);
+  Object.assign(s, {title, goal});
+}
+
+export function newProject(s, title, goal) {
+  const id = crypto.randomUUID();
+  s.projects.push({id, title, goal});
+  selectProject(s, id);
+}
+
+export function finish(s, details) {
+  const logs = activeLogs(s);
+  if (!logs.length) throw Error('Record your first session before finishing this manuscript.');
+  const stats = totals(logs);
+  s.books.push({
+    ...details, projectId: s.activeId, date: new Date().toLocaleDateString(),
+    day: dayKey(), words: stats.Writing, sessions: stats.sessions,
+    minutes: stats.minutes, editing: stats.Editing, planning: stats.Planning
+  });
+  for (const log of logs) log.archived = true;
+  s.projects = s.projects.filter(p => p.id !== s.activeId);
+  if (s.projects.length) selectProject(s, s.projects[0].id);
+  else newProject(s, 'My next story', s.goal);
+}
+
+function validLog(l) {
+  return l && TYPES.includes(l.type) && integer(l.n, 1) && nonempty(l.date)
+    && optional(l.stamp, n => integer(n, 0, 8640000000000000))
+    && optional(l.day, validDay) && optional(l.note, string)
+    && optional(l.archived, x => typeof x === 'boolean') && optional(l.reward, integer);
+}
+
+function validBook(b) {
+  return b && nonempty(b.title) && nonempty(b.date) && integer(b.words)
+    && integer(b.sessions) && integer(b.minutes) && optional(b.day, validDay)
+    && optional(b.dedication, string) && optional(b.author, string)
+    && optional(b.color, color => string(color) && /^#[0-9a-f]{6}$/i.test(color));
+}
+
+function validProject(p) {
+  return p && nonempty(p.id) && nonempty(p.title) && integer(p.goal, 1);
+}
+
+export function readJournal(raw) {
+  const s = raw === null ? {title: 'Untitled story', goal: 80000, logs: []} : JSON.parse(raw);
+  if (!s || !nonempty(s.title) || !integer(s.goal, 1)
+    || !Array.isArray(s.logs) || !s.logs.every(validLog)
+    || !optional(s.books, a => Array.isArray(a) && a.every(validBook))
+    || !optional(s.weekly, n => integer(n, 1, 7))
+    || ![s.owned, s.placed].every(a => optional(a, list => Array.isArray(list) && list.every(string)))) {
+    throw Error('Invalid journal');
+  }
+  s.books ??= [];
+  s.weekly ??= 3;
+  s.owned ??= [];
+  s.placed ??= [];
+  if (s.version === undefined && s.projects === undefined) {
+    s.version = 3;
+    s.projects = [{id: 'original', title: s.title, goal: s.goal}];
+    s.activeId = 'original';
+    // Older books stored counts and archived their sessions in insertion order.
+    const archived = s.logs.filter(l => l.archived);
+    const canLink = s.books.reduce((n, book) => n + book.sessions, 0) === archived.length;
+    let cursor = 0;
+    s.books.forEach((book, i) => {
+      book.projectId = 'book-' + i;
+      if (canLink) {
+        for (let j = 0; j < book.sessions; j++) archived[cursor++].projectId = book.projectId;
+      }
+    });
+    for (const log of s.logs) {
+      if (!log.archived) log.projectId = s.activeId;
+      log.reward ??= rewardFor(log.type, log.n);
+    }
+  }
+  if (s.version !== 3 || !Array.isArray(s.projects) || !s.projects.every(validProject)
+    || !current(s) || current(s).goal !== s.goal || current(s).title !== s.title) throw Error('Invalid projects');
+  const active = new Set(s.projects.map(p => p.id));
+  const books = new Set(s.books.map(b => b.projectId));
+  if (active.size !== s.projects.length || books.size !== s.books.length
+    || s.books.some(b => !nonempty(b.projectId) || active.has(b.projectId))
+    || s.logs.some(l => !integer(l.reward) || (l.archived
+      ? l.projectId !== undefined && !books.has(l.projectId)
+      : !active.has(l.projectId)))) throw Error('Invalid session links');
+  return s;
+}
+
+// Never replace a save that changed while a dialog was open. Keep the old
+// bytes for recovery, and only publish the new state after storage succeeds.
+export function persist(storage, raw, next, restore = false) {
+  if (storage.getItem(KEY) !== raw) throw Error('Your journal changed in another tab. Reload before saving.');
+  const json = JSON.stringify(next);
+  readJournal(json);
+  if (raw !== null && restore) storage.setItem('lq2.before-restore', raw);
+  if (raw !== null && !restore && storage.getItem(BACKUP) === null && JSON.parse(raw).version === undefined) {
+    storage.setItem(BACKUP, raw);
+  }
+  storage.setItem(KEY, json);
+  return json;
+}
