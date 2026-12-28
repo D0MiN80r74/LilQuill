@@ -28,9 +28,9 @@ jobs:
             assert.match(await page.locator('#coins').innerText(),/80 leaves/);
             await page.reload();
             assert.match(await page.locator('#summary').innerText(),/1,000/);
-            await page.getByRole('button',{name:'Decorate',exact:true}).click();
-            await page.getByRole('button',{name:'20 leaves',exact:true}).click();
-            assert.match(await page.locator('#coins').innerText(),/60 leaves/);
+            await page.getByRole('button',{name:'My garden',exact:true}).click();
+            assert.match(await page.locator('#panel').innerText(),/First sprout/);
+            assert.match(await page.locator('#coins').innerText(),/80 leaves/);
             await page.getByRole('button',{name:'My journal',exact:true}).click();
             await page.getByRole('button',{name:'Finish this work'}).click();
             await page.locator('#booktitle').fill('Regression story');
@@ -39,7 +39,7 @@ jobs:
             await page.reload();
             await page.locator('#libraryDoor').click();
             await page.getByRole('button',{name:/Regression story/}).waitFor();
-            assert.match(await page.locator('#coins').innerText(),/160 leaves/);
+            assert.match(await page.locator('#coins').innerText(),/180 leaves/);
             assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
             assert.deepEqual(errors,[]);
             await page.screenshot({path:'library-'+viewport.width+'.png',fullPage:true});
