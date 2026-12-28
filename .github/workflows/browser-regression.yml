@@ -1,55 +1,24 @@
 name: Browser regression
-on: [push, workflow_dispatch]
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
 jobs:
   browser:
     runs-on: ubuntu-latest
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with:
           node-version: 22
-      - run: npm install --no-save playwright
+          cache: npm
+      - run: npm ci
       - run: npx playwright install --with-deps chromium
-      - run: |
-          python3 -m http.server 8765 &
-          node --input-type=module <<'JS'
-          import { chromium } from 'playwright';
-          import assert from 'node:assert/strict';
-          const browser = await chromium.launch();
-          for (const viewport of [{width:390,height:844},{width:1280,height:900}]) {
-            const page = await browser.newPage({viewport});
-            const errors=[];
-            page.on('pageerror', e=>errors.push(e.message));
-            await page.goto('http://localhost:8765');
-            await page.getByRole('button',{name:'Log progress',exact:true}).click();
-            await page.locator('#amount').fill('1000');
-            await page.locator('#log').click();
-            assert.match(await page.locator('#summary').innerText(),/1,000/);
-            assert.match(await page.locator('#coins').innerText(),/80 leaves/);
-            await page.reload();
-            assert.match(await page.locator('#summary').innerText(),/1,000/);
-            await page.getByRole('button',{name:'My garden',exact:true}).click();
-            assert.match(await page.locator('#panel').innerText(),/First sprout/);
-            assert.match(await page.locator('#coins').innerText(),/80 leaves/);
-            await page.getByRole('button',{name:'My journal',exact:true}).click();
-            await page.getByRole('button',{name:'Finish this work'}).click();
-            await page.locator('#booktitle').fill('Regression story');
-            await page.locator('#publish').click();
-            await page.getByRole('button',{name:/Regression story/}).waitFor();
-            await page.reload();
-            await page.locator('#libraryDoor').click();
-            await page.getByRole('button',{name:/Regression story/}).waitFor();
-            assert.match(await page.locator('#coins').innerText(),/180 leaves/);
-            assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
-            assert.deepEqual(errors,[]);
-            await page.screenshot({path:'library-'+viewport.width+'.png',fullPage:true});
-            await page.close();
-            console.log('PASS',viewport);
-          }
-          await browser.close();
-          JS
+      - run: npm test
       - uses: actions/upload-artifact@v5
         if: always()
         with:
           name: browser-screenshots
-          path: library-*.png
+          path: screenshots/*.png
+          if-no-files-found: error
+          retention-days: 14
