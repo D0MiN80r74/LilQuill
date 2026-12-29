@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" stroke-linejoin="round">
+  <defs><g id="leaf">
+  <path fill="#8c995f" stroke="#425638" d="M0 0Q4-8 3-17L5-16Q5-23 16-26L15-27Q20-30 34-31Q29-27 27-21L29-22Q26-12 17-10L19-9Q5-6 0 0Z"/>
+  <path fill="#4f693e" d="M0 0Q3-4 12-12Q21-18 34-31Q25-17 17-10L19-9Q5-6 0 0"/>
+  <path fill="none" stroke="#ded694" stroke-width=".75" d="M2-2Q24-19 31-29M12-11l-2-8M17-15l-1-8M21-19l1-6M10-8l7-3M18-15l6-2"/>
+</g><g id="petal" stroke-width=".65"><path stroke="#374780" d="M-2 1Q-1-13-8-25L-15-34L-10-33L-11-42L-6-38L-5-48L0-42L5-50L6-39L11-43L8-34L15-37L10-28Q3-18 2 2Z"/>
+    <path fill="#b6caf4" d="M-10-39L-6-35L-5-47L0-41L5-48L2-25L-2-34L-3-25Z"/>
+    <path fill="#37469c" d="M-8-30Q-1-18 0-36L4-23L10-33L3-17L2-1H-2Z"/>
+    <path fill="none" stroke="#344581" d="M-3-19L-6-34M2-14Q1-23 5-39M0-25L-3-40"/></g></defs>
+  <g stroke-width=".65">
+  <path fill="none" stroke="#4c623d" stroke-width="2.5" d="M61 54Q64 83 47 117"/>
+  <path fill="none" stroke="#9da271" d="M61 57Q64 83 48 117"/>
+  <use href="#leaf" transform="translate(61 70) rotate(132) scale(1.32 1.21)"/>
+  <use href="#leaf" transform="translate(52 105) rotate(12) scale(1.35 1)"/>
+  <use href="#leaf" transform="translate(58 90) scale(-1.13 1.06) rotate(19)"/>
+  <use href="#leaf" transform="translate(37 43) scale(-.91 .96) rotate(-8)"/>
+  <use href="#leaf" transform="translate(73 56) rotate(-3) scale(1.26 1.03)"/>
+</g>
+  <g transform="translate(60 54) rotate(-9)"><use href="#petal" fill="#5c74b3" transform="rotate(8.0) scale(1 1.00)"/>
+<use href="#petal" fill="#668dde" transform="rotate(37.7) scale(1 0.96)"/>
+<use href="#petal" fill="#4970b9" transform="rotate(74.5) scale(1 1.04)"/>
+<use href="#petal" fill="#5c74b3" transform="rotate(102.2) scale(1 0.92)"/>
+<use href="#petal" fill="#668dde" transform="rotate(136.9) scale(1 1.00)"/>
+<use href="#petal" fill="#4970b9" transform="rotate(171.6) scale(1 0.96)"/>
+<use href="#petal" fill="#5c74b3" transform="rotate(201.4) scale(1 1.04)"/>
+<use href="#petal" fill="#668dde" transform="rotate(238.1) scale(1 0.92)"/>
+<use href="#petal" fill="#4970b9" transform="rotate(265.8) scale(1 1.00)"/>
+<use href="#petal" fill="#5c74b3" transform="rotate(300.5) scale(1 0.96)"/>
+<use href="#petal" fill="#668dde" transform="rotate(335.3) scale(1 1.04)"/><use href="#petal" fill="#4766ab" transform="rotate(21.0) scale(0.72 0.72)"/>
+<use href="#petal" fill="#456cb3" transform="rotate(54.0) scale(0.72 0.69)"/>
+<use href="#petal" fill="#738bb9" transform="rotate(94.0) scale(0.72 0.75)"/>
+<use href="#petal" fill="#4766ab" transform="rotate(125.0) scale(0.72 0.66)"/>
+<use href="#petal" fill="#456cb3" transform="rotate(163.0) scale(0.72 0.72)"/>
+<use href="#petal" fill="#738bb9" transform="rotate(201.0) scale(0.72 0.69)"/>
+<use href="#petal" fill="#4766ab" transform="rotate(234.0) scale(0.72 0.75)"/>
+<use href="#petal" fill="#456cb3" transform="rotate(274.0) scale(0.72 0.66)"/>
+<use href="#petal" fill="#738bb9" transform="rotate(305.0) scale(0.72 0.72)"/>
+<use href="#petal" fill="#4766ab" transform="rotate(343.0) scale(0.72 0.69)"/><g stroke-width=".6" stroke="#30275a">
+      <circle r="12" fill="#272956"/>
+      <circle transform="rotate(0.0)" cy="-13" r="1.5" fill="#6659a5"/><circle transform="rotate(17.1)" cy="-12.5" r="2" fill="#6659a5"/><circle transform="rotate(34.3)" cy="-12" r="1.5" fill="#6659a5"/><circle transform="rotate(51.4)" cy="-13" r="2" fill="#6659a5"/><circle transform="rotate(68.6)" cy="-12.5" r="1.5" fill="#6659a5"/><circle transform="rotate(85.7)" cy="-12" r="2" fill="#6659a5"/><circle transform="rotate(102.9)" cy="-13" r="1.5" fill="#6659a5"/><circle transform="rotate(120.0)" cy="-12.5" r="2" fill="#6659a5"/><circle transform="rotate(137.1)" cy="-12" r="1.5" fill="#6659a5"/><circle transform="rotate(154.3)" cy="-13" r="2" fill="#6659a5"/><circle transform="rotate(171.4)" cy="-12.5" r="1.5" fill="#6659a5"/><circle transform="rotate(188.6)" cy="-12" r="2" fill="#6659a5"/><circle transform="rotate(205.7)" cy="-13" r="1.5" fill="#6659a5"/><circle transform="rotate(222.9)" cy="-12.5" r="2" fill="#6659a5"/><circle transform="rotate(240.0)" cy="-12" r="1.5" fill="#6659a5"/><circle transform="rotate(257.1)" cy="-13" r="2" fill="#6659a5"/><circle transform="rotate(274.3)" cy="-12.5" r="1.5" fill="#6659a5"/><circle transform="rotate(291.4)" cy="-12" r="2" fill="#6659a5"/><circle transform="rotate(308.6)" cy="-13" r="1.5" fill="#6659a5"/><circle transform="rotate(325.7)" cy="-12.5" r="2" fill="#6659a5"/><circle transform="rotate(342.9)" cy="-12" r="1.5" fill="#6659a5"/>
+      <circle transform="rotate(0.0)" cy="-9" r="1.5" fill="#dbc7e3"/><circle transform="rotate(22.5)" cy="-8.5" r="2" fill="#dbc7e3"/><circle transform="rotate(45.0)" cy="-8" r="1.5" fill="#dbc7e3"/><circle transform="rotate(67.5)" cy="-9" r="2" fill="#dbc7e3"/><circle transform="rotate(90.0)" cy="-8.5" r="1.5" fill="#dbc7e3"/><circle transform="rotate(112.5)" cy="-8" r="2" fill="#dbc7e3"/><circle transform="rotate(135.0)" cy="-9" r="1.5" fill="#dbc7e3"/><circle transform="rotate(157.5)" cy="-8.5" r="2" fill="#dbc7e3"/><circle transform="rotate(180.0)" cy="-8" r="1.5" fill="#dbc7e3"/><circle transform="rotate(202.5)" cy="-9" r="2" fill="#dbc7e3"/><circle transform="rotate(225.0)" cy="-8.5" r="1.5" fill="#dbc7e3"/><circle transform="rotate(247.5)" cy="-8" r="2" fill="#dbc7e3"/><circle transform="rotate(270.0)" cy="-9" r="1.5" fill="#dbc7e3"/><circle transform="rotate(292.5)" cy="-8.5" r="2" fill="#dbc7e3"/><circle transform="rotate(315.0)" cy="-8" r="1.5" fill="#dbc7e3"/><circle transform="rotate(337.5)" cy="-9" r="2" fill="#dbc7e3"/>
+      <circle transform="rotate(0.0)" cy="-5" r="1.5" fill="#59448c"/><circle transform="rotate(40.0)" cy="-4.5" r="2" fill="#59448c"/><circle transform="rotate(80.0)" cy="-4" r="1.5" fill="#59448c"/><circle transform="rotate(120.0)" cy="-5" r="2" fill="#59448c"/><circle transform="rotate(160.0)" cy="-4.5" r="1.5" fill="#59448c"/><circle transform="rotate(200.0)" cy="-4" r="2" fill="#59448c"/><circle transform="rotate(240.0)" cy="-5" r="1.5" fill="#59448c"/><circle transform="rotate(280.0)" cy="-4.5" r="2" fill="#59448c"/><circle transform="rotate(320.0)" cy="-4" r="1.5" fill="#59448c"/>
+    </g></g>
+</svg>

@@ -1,17 +1,18 @@
 import {
-  KEY, TYPES, TIMED_TYPES, STAGES, activeLogs, current, dayKey, finish, garden, newProject, persist,
-  progress, readJournal, rewardFor, selectProject, sessionDay, totals, validDay
-} from './model.js?v=5';
-import {views, action, covers, cover, dateLabel, stats, projectProgress, timeGoalFields} from './views.js?v=5';
+  KEY, TYPES, TIMED_TYPES, STAGES, activeLogs, calendar, current, dayKey, finish, garden, newProject, persist,
+  monthCalendar, progress, readJournal, rewardFor, selectProject, sessionDay, timeMilestone, totals, validDay
+} from './model.js?v=6';
+import {views, action, covers, cover, dateLabel, stats, projectProgress, timeGoalFields} from './views.js?v=6';
 import {escape, num, leaves, minutes, words, percent} from './format.js';
 import {icon} from './icons.js?v=4';
 import {bindThesaurus} from './thesaurus.js';
+import {dailyRecord, flowers, milestoneRecord, monthView, stamp as flowerStamp} from './activity.js?v=6';
 
 const $ = selector => document.querySelector(selector);
 const main = $('main');
 const dialog = $('dialog');
 const notice = $('#notice');
-let state, raw, page, noticeTimer, renderedDay;
+let state, raw, page, noticeTimer, renderedDay, selectedMonth;
 
 const backupControls = `<p>Progress is stored only in this browser. Keep a copy before changing devices or clearing site data.</p>
   <div class="backup"><button type="button" class="link" data-action="export">${icon('download',17)}Export backup</button>
@@ -30,7 +31,7 @@ function render() {
   const growth = garden(state);
   $('.utilities').innerHTML = `<a class="balance" href="#garden" aria-label="${leaves(growth.balance)}, view garden">
     ${icon('leaf', 19)}${leaves(growth.balance)}</a>${action('settings', 'Settings', 'settings', 22)}`;
-  main.innerHTML = views[page](state, growth);
+  main.innerHTML = views[page](state, growth, selectedMonth);
   if (page === 'thesaurus') bindThesaurus(main, state.savedWords ?? [], savedWords =>
     save({...state, savedWords}), notify);
   document.title = `${page[0].toUpperCase() + page.slice(1)} · LilQuill`;
@@ -52,7 +53,13 @@ function load() {
 
 function notify(message) {
   clearTimeout(noticeTimer);
-  notice.textContent = message;
+  if (typeof message === 'string') notice.textContent = message;
+  else {
+    const {type, headline, detail} = message;
+    notice.innerHTML = `<div class="imprint">${flowerStamp(type, true)}
+      <div><strong>${escape(headline)}</strong><small>${escape(detail)}</small></div>
+      ${action('dismiss', 'Dismiss celebration', 'close', 17)}</div>`;
+  }
   noticeTimer = setTimeout(() => notice.textContent = '', 6000);
 }
 
@@ -77,6 +84,7 @@ function save(next, restore = false) {
 
 function commit(next, message, restore = false) {
   if (!save(next, restore)) return false;
+  if (page === 'journal' && message?.day) selectedMonth = message.day.slice(0, 7);
   const previous = document.activeElement;
   dialog.close();
   render();
@@ -119,13 +127,13 @@ function chime() {
   } catch { /* Audio support is optional. */ }
 }
 
-function logSession() {
+function logSession(initialDate = dayKey()) {
   modal('Log session', `<p class="subtitle">${escape(state.title)}</p>
     <fieldset class="types"><legend class="sr">Activity</legend>${TYPES.map(type =>
       `<label><input type="radio" name="type" value="${type}" ${type === 'Writing' ? 'checked' : ''}>
         <span>${icon(type.toLowerCase(), 17)}${type}</span></label>`).join('')}</fieldset>
     <label><span id="unit">Words written</span><input name="amount" id="amount" type="number" min="1" max="100000" step="1" inputmode="numeric" required autofocus></label>
-    <label>Session date<input name="date" type="date" required max="${dayKey()}" value="${dayKey()}"></label>
+    <label>Session date<input name="date" type="date" required max="${dayKey()}" value="${initialDate}"></label>
     <label>Note <small>(optional)</small><textarea name="note" rows="2" maxlength="1000" placeholder="Where did you leave off?"></textarea></label>`,
   ({type, amount, date, note}) => {
     const n = Number(amount);
@@ -146,21 +154,32 @@ function logSession() {
     const data = totals(activeLogs(next));
     const target = writing ? state.goal : current(next).timeGoals?.[type];
     const reached = target && data[type] - n < target && data[type] >= target;
-    const messages = [
-      reached && (writing ? 'Word goal reached!' : type + ' time goal reached!'),
-      grown && `Wild rose · ${STAGES[after.stage].name}`,
-      flower && `${flower.name} collected`, before.rank !== after.rank && after.rank
-    ].filter(Boolean);
+    const milestone = !writing && timeMilestone(before.all[type], after.all[type]);
+    const week = calendar(next.logs);
+    const weeklyGoal = week.some(day => day.key === date && day.sessions === 1)
+      && week.filter(day => day.sessions).length === next.weekly;
+    const headline = (reached && (writing ? 'Word goal reached!' : type + ' time goal reached!'))
+      || (milestone && `${type} milestone · ${minutes(milestone)}`)
+      || (before.rank !== after.rank && after.rank)
+      || (weeklyGoal && 'Weekly goal reached!')
+      || (grown && `Wild rose · ${STAGES[after.stage].name}`)
+      || (flower && `${flower.name} collected`)
+      || `A ${flowers[type].toLowerCase()} for ${type.toLowerCase()}`;
+    const credited = writing ? words(n) : minutes(n);
     let summary;
     if (writing) {
       const {wordPercent} = progress(current(next), data);
-      summary = `${words(n)} · ${percent(wordPercent)} of word goal`;
+      summary = percent(wordPercent) + ' of word goal';
+    } else if (target) {
+      summary = `${minutes(data[type])} of ${minutes(target)}`;
+    } else if (milestone) {
+      summary = minutes(after.all[type]) + ' all time';
     } else {
-      const total = minutes(data[type]);
-      summary = reached ? total + ' total' :
-        `${type} · +${minutes(n)} · ${total}${target ? ' of ' + minutes(target) : ' total'}`;
+      summary = minutes(data[type]) + ' on this draft';
     }
-    if (!commit(next, `${messages.join(' · ') || 'Session saved'} — ${summary} · +${leaves(reward)}`)) return;
+    const detail = [credited + (writing ? '' : ' ' + type.toLowerCase()), summary, '+' + leaves(reward)].join(' · ');
+    if (!commit(next, {type, day:date, headline, detail})) return;
+    document.querySelector(`[data-day="${date}"] .bouquet`)?.classList.add('new-flower');
     if (grown) $('.plate')?.classList.add('unfold');
     chime();
   }, 'Save session');
@@ -169,6 +188,10 @@ function logSession() {
     $('#unit').textContent = writing ? 'Words written' : 'Minutes spent ' +
       (event.target.value === 'Research' ? 'researching' : event.target.value.toLowerCase());
     $('#amount').max = writing ? 100000 : 1440;
+    $('dialog textarea').placeholder = {
+      Writing: 'Where did you leave off?', Editing: 'Which passage did you refine?',
+      Planning: 'What did you decide?', Research: 'What did you discover?'
+    }[event.target.value];
     $('#amount').value = '';
     $('#amount').focus();
   };
@@ -316,8 +339,28 @@ function showPlant(p) {
     <p>${p.need || 'Wild rose · Rosa canina'}</p>`);
 }
 
+function moveMonth(direction) {
+  const first = new Date((selectedMonth ?? dayKey().slice(0, 7)) + '-01T12:00:00');
+  first.setMonth(first.getMonth() + direction);
+  selectedMonth = direction ? dayKey(first).slice(0, 7) : undefined;
+  const panel = $('.month');
+  panel.innerHTML = monthView(state, selectedMonth ?? dayKey().slice(0, 7));
+  const control = panel.querySelector(`[data-index="${direction}"]:enabled`) || panel.querySelector('.today');
+  control?.focus({preventScroll:true});
+}
+
+function showDay(key) {
+  const day = monthCalendar(state.logs, key.slice(0, 7)).find(d => d.key === key);
+  if (!day || key > dayKey()) return;
+  modal(dateLabel(key), dailyRecord(state, day));
+}
+
 const actions = {
-  log: logSession, goal: showGoal, goals: () => editProject(false, true),
+  dismiss: () => { notice.textContent = ''; },
+  log: (_, button) => logSession(button.dataset.day),
+  day: (_, button) => showDay(button.dataset.day), month: moveMonth,
+  milestones: i => modal(TYPES[i] + ' milestones', milestoneRecord(state, TYPES[i])),
+  goal: showGoal, goals: () => editProject(false, true),
   settings: () => settings(false), weekly: () => settings(true),
   new: () => editProject(true), edit: () => editProject(false), projects: manuscripts,
   close: () => dialog.close(), finish: finishProject, book: i => showBook(i), session: showSession,
@@ -332,7 +375,7 @@ const actions = {
 
 document.addEventListener('click', event => {
   const button = event.target.closest('button[data-action]');
-  if (button && !button.disabled) actions[button.dataset.action](Number(button.dataset.index));
+  if (button && !button.disabled) actions[button.dataset.action](Number(button.dataset.index), button);
 });
 document.addEventListener('change', ({target}) => {
   if (target.id === 'period') {
@@ -345,6 +388,8 @@ document.addEventListener('change', ({target}) => {
 });
 window.addEventListener('hashchange', () => {
   dialog.close();
+  selectedMonth = undefined;
+  if (notice.querySelector('.imprint')) notice.textContent = '';
   render();
   main.focus({preventScroll: true});
   window.scrollTo(0, 0);

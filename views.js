@@ -1,4 +1,5 @@
-import {RANKS, STAGES, TIMED_TYPES, TYPES, activeLogs, calendar, current, dayKey, progress, sessionDay, totals} from './model.js?v=5';
+import {activityCollection, dayButton, monthView} from './activity.js?v=6';
+import {STAGES, TIMED_TYPES, TYPES, activeLogs, calendar, current, dayKey, monthCalendar, progress, sessionDay, totals} from './model.js?v=6';
 import {icon, divider} from './icons.js?v=4';
 import {thesaurus} from './thesaurus.js';
 import {escape, num, words, minutes, percent} from './format.js';
@@ -25,7 +26,9 @@ function sessionList(s, limit) {
     const amount = log.type === 'Writing' ? words(log.n) : minutes(log.n);
     return `<li><button data-action="session" data-index="${log.index}">
       <span class="symbol ${log.type.toLowerCase()}">${icon(log.type.toLowerCase())}</span>
-      <span class="session-name">${log.type}<small>${escape(date)}${limit && log.projectId === s.activeId ? '' : ' · ' + escape(projects.get(log.projectId) || 'Archived project')}</small></span>
+      <span class="session-name">${log.type}<small>${escape(date)}${limit && log.projectId === s.activeId ? '' : ' · ' + escape(projects.get(log.projectId) || 'Archived project')}</small>
+        ${log.note ? `<span class="note-preview">${escape(log.note)}</span>` : ''}
+      </span>
       <span class="amount">${amount}</span>${icon('right', 15)}
     </button></li>`;
   }).join('')}</ul>`;
@@ -34,23 +37,17 @@ function sessionList(s, limit) {
 function thisWeek(s) {
   const days = calendar(s.logs);
   const done = days.filter(d => d.sessions).length;
+  const weekly = done >= s.weekly ? `${done} ${done === 1 ? 'day' : 'days'} · Goal met` : `${done} of ${s.weekly} days`;
   const sum = key => days.reduce((t, d) => t + d[key], 0);
   const summary = TYPES.filter(type => sum(type)).map(type =>
     type === 'Writing' ? words(sum(type)) : minutes(sum(type)) + ' ' + type.toLowerCase());
   return `<section class="week">
     <div class="row"><h2>This week</h2>
-      <button class="link" data-action="weekly" aria-label="Weekly goal, ${done} of ${s.weekly} days">
-        ${done} of ${s.weekly} days ${icon('edit', 15)}</button>
+      <button class="link" data-action="weekly" aria-label="Weekly goal, ${weekly}">
+        ${weekly} ${icon('edit', 15)}</button>
     </div>
-    <ol class="days">${days.map(({date, key, sessions}) => {
-      const today = key === dayKey();
-      const label = date.toLocaleDateString('en-GB', {weekday: 'long', month: 'long', day: 'numeric'});
-      return `<li class="${today ? 'today' : ''} ${sessions ? 'worked' : ''}" aria-label="${label}, ${sessions} sessions" title="${label} · ${sessions} sessions">
-        ${date.toLocaleDateString('en-GB', {weekday: 'short'})}
-        <span>${sessions ? icon('leaf', 20) : ''}</span>
-      </li>`;
-    }).join('')}</ol>
-    <p class="week-note">${done ? summary.join(' · ') : 'Writing, editing, planning and research all count.'}</p>
+    <ol class="days">${days.map(day => `<li>${dayButton(day, true)}</li>`).join('')}</ol>
+    <p class="week-note">${done ? summary.map(item => `<span>${item}</span>`).join(' · ') : 'Writing, editing, planning and research all count.'}</p>
   </section>`;
 }
 
@@ -146,36 +143,44 @@ function stats(data) {
     `<div><dt>${label}</dt><dd>${value}</dd></div>`).join('')}</dl>`;
 }
 
-function journal(s, {all}) {
+function journal(s, {all}, monthKey = dayKey().slice(0,7)) {
   const logs = activeLogs(s);
   const project = totals(logs);
   const goal = progress(current(s), project);
   const writingDays = new Set(logs.filter(l => l.type === 'Writing').map(l => sessionDay(l) ?? l.date));
   const pace = writingDays.size ? Math.round(project.Writing / writingDays.size) : 0;
   const today = dayKey();
-  const month = totals(s.logs.filter(l => sessionDay(l)?.slice(0, 7) === today.slice(0, 7)));
-  const daily = totals(s.logs.filter(l => sessionDay(l) === today || (!sessionDay(l) && l.date === new Date().toLocaleDateString())));
+  const thisMonth = monthCalendar(s.logs, today.slice(0, 7));
+  const month = totals(thisMonth.flatMap(day => day.entries));
+  const daily = thisMonth.find(day => day.key === today);
   return `<div class="page-title"><h1>Journal</h1>${logButton}</div>
-    <section class="current">
-      <div><button class="eyebrow" data-action="projects">Current manuscript ${icon('down', 14)}</button>
-        <h2>${escape(s.title)}</h2>
-        <button class="link" data-action="goal">${escape(percent(goal.wordPercent))} of word goal ${icon('info', 16)}</button>
-        <p>${num(project.Writing)} / ${words(s.goal)}${pace ? ' <span>' + words(pace) + ' per writing day</span>' : ''}</p></div>
-      <div class="actions"><button class="plain" data-action="edit">Edit manuscript</button>
-        <button class="secondary" data-action="finish">Finish manuscript</button></div>
-    </section>
-    <section class="record">
-      <div class="row"><h2>Writing record</h2><select id="period" aria-label="Statistics period">
-        <option value="all">All time</option><option value="month">This month</option><option value="today">Today</option><option value="project">This project</option></select></div>
-      ${Object.entries({all, month, today: daily, project}).map(([period, data]) => `<div data-period="${period}" ${period === 'all' ? '' : 'hidden'}>${stats([
-        ['Words', num(data.Writing)], ['Sessions', num(data.sessions)], ['Editing', minutes(data.Editing)],
-        ['Planning', minutes(data.Planning)], ['Research', minutes(data.Research)], ['Best session', words(data.best)]
-      ])}</div>`).join('')}
-    </section>
+    <div class="timeline">
+      <section class="month" aria-label="Activity calendar">
+        ${monthView(s, monthKey, monthKey === today.slice(0, 7) ? thisMonth : undefined)}
+      </section>
+      <div class="journal-aside">
+        <section class="current">
+          <div><button class="eyebrow" data-action="projects">Current manuscript ${icon('down', 14)}</button>
+            <h2>${escape(s.title)}</h2>
+            <button class="link" data-action="goal">${escape(percent(goal.wordPercent))} of word goal ${icon('info', 16)}</button>
+            <p>${num(project.Writing)} / ${words(s.goal)}${pace ? ' <span>' + words(pace) + ' per writing day</span>' : ''}</p></div>
+          <div class="actions"><button class="plain" data-action="edit">Edit manuscript</button>
+            <button class="secondary" data-action="finish">Finish manuscript</button></div>
+        </section>
+        <section class="record">
+          <div class="row"><h2>Writing record</h2><select id="period" aria-label="Statistics period">
+            <option value="all">All time</option><option value="month">This month</option><option value="today">Today</option><option value="project">This project</option></select></div>
+          ${Object.entries({all, month, today: daily, project}).map(([period, data]) => `<div data-period="${period}" ${period === 'all' ? '' : 'hidden'}>${stats([
+            ['Words', num(data.Writing)], ['Sessions', num(data.sessions)], ['Editing', minutes(data.Editing)],
+            ['Planning', minutes(data.Planning)], ['Research', minutes(data.Research)], ['Best word count', num(data.best)]
+          ])}</div>`).join('')}
+        </section>
+      </div>
+    </div>
     <section class="history"><h2>Session history</h2>${sessionList(s)}</section>`;
 }
 
-function gardenView(s, {all, stage, growth, rank, specimens}) {
+function gardenView(s, {all, stage, growth, specimens}) {
   const next = STAGES[stage + 1];
   return `<div class="page-title"><h1>Garden</h1></div>
     <section class="growth">
@@ -194,10 +199,7 @@ function gardenView(s, {all, stage, growth, rank, specimens}) {
           <img src="./assets/${p.image}.webp" alt="">
           <span>${p.name}<small>${p.need}</small></span>${icon(p.earned ? 'check' : 'lock', 16)}
         </button>`).join('')}</section>
-      <section><h2>Word milestones</h2><p>${rank} · ${words(all.Writing)}</p>
-        <ul class="ranks">${RANKS.map(([n, name]) => `<li class="${n <= all.Writing ? 'earned' : ''}">
-          ${icon(n <= all.Writing ? 'check' : 'leaf', 17)} ${name}<span>${num(n)}</span></li>`).join('')}</ul>
-      </section>
+      ${activityCollection(all)}
     </div>
     <p class="footnote">You earn leaves with every session and 100 for each finished book. Your garden keeps growing across all manuscripts.</p>`;
 }

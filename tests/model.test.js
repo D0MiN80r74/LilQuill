@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {
   BACKUP, KEY, activeLogs, calendar, dayKey, finish, garden, newProject,
-  persist, progress, readJournal, rewardFor, totals, validDay, weekOf
+  milestoneDates, monthCalendar, persist, progress, readJournal, rewardFor, timeMilestone, totals, validDay, weekOf
 } from '../model.js';
 
 const log = (n, type = 'Writing', extra = {}) =>
@@ -111,6 +111,38 @@ test('weekly goals use seven local calendar days, even across a year boundary', 
   assert.equal(days.filter(d => d.sessions).length, 2);
   assert.equal(days[0].minutes, 47);
   assert.equal(days[6].Writing, 50);
+});
+
+test('local calendars include leap days and archived entries without guessing ambiguous dates', () => {
+  const entries = [
+    log(10, 'Editing', {day:'2024-02-29'}),
+    log(120, 'Writing', {archived:true, date:'2024-02-29'}),
+    log(45, 'Research', {stamp:new Date(2024, 1, 29, 23, 59).getTime()}),
+    log(5, 'Planning', {date:new Date(2024, 1, 29, 12).toLocaleDateString()}),
+    log(400, 'Writing', {day:'2024-03-01'}),
+    log(600, 'Writing', {date:'unknown'})
+  ];
+  const original = structuredClone(entries);
+  const days = monthCalendar(entries,'2024-02');
+  assert.equal(days.length,29);
+  assert.equal(days.at(-1).sessions,4);
+  assert.equal(days.at(-1).minutes,60);
+  assert.equal(days.at(-1).Writing,120);
+  assert.equal(monthCalendar(entries,'2024-03')[0].Writing,400);
+  assert.equal(monthCalendar(entries,'2025-02').length,28);
+  assert.equal(monthCalendar(entries,'2025-12').at(-1).key,'2025-12-31');
+  assert.deepEqual(entries, original);
+});
+
+test('time milestones award the highest crossed mark once and follow backdated entries', () => {
+  assert.equal(timeMilestone(0,14), undefined);
+  assert.equal(timeMilestone(14,15), 15);
+  assert.equal(timeMilestone(15,16), undefined);
+  assert.equal(timeMilestone(16,120), 120);
+  const entries = [log(45,'Editing',{day:'2026-04-04'}), log(20,'Editing',{day:'2026-03-28',archived:true})];
+  assert.deepEqual([...milestoneDates(entries,[15,30,60,120])],
+    [[15,'2026-03-28'],[30,'2026-04-04'],[60,'2026-04-04']]);
+  assert.equal(milestoneDates([...entries, log(1,'Editing')],[15]).size,0);
 });
 
 test('17,000 words and 33 hours of editing remain 34% of a 50,000-word goal', () => {

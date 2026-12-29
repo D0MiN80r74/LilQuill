@@ -238,22 +238,6 @@ progress::-moz-progress-bar { background: var(--sage) }
 .spread { margin-top: 38px; align-items: stretch }
 .spread > section { padding-left: 10%; min-width: 0 }
 .spread > section:first-child { padding-left: 6px; padding-right: 10%; border-right: 1px solid var(--line) }
-.days { display: flex; justify-content: space-between; margin: 23px 0 21px }
-.days li { text-align: center; color: var(--muted); font-size: .83rem; font-weight: 500 }
-.days .today { color: var(--green); font-weight: 750 }
-.days span {
-  display: grid;
-  place-items: center;
-  border: 1px solid #c5c6b9;
-  border-radius: 50%;
-  margin-top: 10px;
-  width: clamp(33px, 3vw, 39px);
-  aspect-ratio: 1;
-}
-.today span { border: 1.5px solid var(--green); background: var(--wash) }
-.today:not(.worked) span::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--green) }
-.worked span { background: var(--button); color: var(--on-button); border-color: var(--button) }
-.worked.today span { outline: 1px solid var(--green); outline-offset: 3px }
 .week-note { font-size: .91rem; text-wrap: balance }
 .empty { display: flex; align-items: center; gap: 6%; margin-top: 16px }
 .empty img { width: 32%; max-width: 147px; filter: saturate(.76) }
@@ -512,7 +496,6 @@ fieldset input:focus-visible + span { outline: 2px solid var(--green); outline-o
   .spread { margin-top: 27px }
   .spread h2 { font-size: 1.55rem }
   .title h1 { font-size: 2.82rem }
-  .days span { width: 30px }
   .week-note, .spread .link { font-size: .84rem }
   .books { grid-template-columns: repeat(3, minmax(0, 1fr)) }
   .actions { gap: 14px }
@@ -552,9 +535,6 @@ fieldset input:focus-visible + span { outline: 2px solid var(--green); outline-o
   .spread > section:first-child { border: 0; padding: 0 0 22px; border-bottom: 1px solid var(--line) }
   .spread h2, h2 { font-size: 1.65rem }
   .spread .link { font-size: .88rem }
-  .days { margin: 12px 0 16px }
-  .days span { width: clamp(29px, 8.6vw, 38px); margin-top: 6px }
-  .days li { font-size: .79rem }
   .empty { justify-content: center; gap: 7% }
   .empty h3 { font-size: 1.32rem }
   .page-title { padding: 32px 0 22px }

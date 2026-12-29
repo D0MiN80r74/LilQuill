@@ -4,6 +4,7 @@ export const KEY = 'lq2';
 export const BACKUP = 'lq2.before-journal';
 export const TIMED_TYPES = ['Editing', 'Planning', 'Research'];
 export const TYPES = ['Writing', ...TIMED_TYPES];
+export const TIME_MILESTONES = [15, 30, 60, 120, 180, 300, 600, 900, 1200, 1500, 1800, 2400, 3000, 4500, 6000, 9000, 15000, 30000, 60000];
 export const COST = {plant: 20, rug: 35, lamp: 45, shelf: 70, cat: 90, desk: 110, art: 55, curtain: 60};
 export const RANKS = [
   [100, 'First Quill'], [1000, 'Ink Sprout'], [5000, 'Story Gardener'],
@@ -51,17 +52,55 @@ export function weekOf(now = new Date()) {
   });
 }
 
-export function calendar(logs, now = new Date()) {
-  const days = weekOf(now);
-  for (const day of days) {
-    const label = day.date.toLocaleDateString();
-    const sessions = logs.filter(log => {
-      const key = sessionDay(log);
-      return key ? key === day.key : log.date === label;
-    });
-    Object.assign(day, totals(sessions));
+// Match the older local date strings only when our locale reproduces them.
+// Group in one pass even when the journal contains years of sessions.
+function populateDays(days, logs) {
+  const byKey = new Map(days.map(day => [day.key, day]));
+  const byLabel = new Map(days.map(day => [day.date.toLocaleDateString(), day]));
+  for (const day of days) day.entries = [];
+  for (const log of logs) {
+    const key = sessionDay(log);
+    const day = key ? byKey.get(key) : byLabel.get(log.date);
+    if (day) day.entries.push(log);
   }
+  for (const day of days) Object.assign(day, totals(day.entries));
   return days;
+}
+
+export function calendar(logs, now = new Date()) {
+  return populateDays(weekOf(now), logs);
+}
+
+export function monthCalendar(logs, month) {
+  const first = new Date(month + '-01T12:00:00');
+  const last = new Date(first);
+  last.setMonth(first.getMonth() + 1, 0);
+  const days = Array.from({length:last.getDate()}, (_, i) => {
+    const date = new Date(first);
+    date.setDate(i + 1);
+    return {date, key:dayKey(date)};
+  });
+  return populateDays(days, logs);
+}
+
+export function timeMilestone(before, after) {
+  return TIME_MILESTONES.findLast(n => before < n && after >= n);
+}
+
+// Backdated sessions can move a milestone earlier. Leave the date out if
+// legacy date strings make the order uncertain.
+export function milestoneDates(entries, thresholds) {
+  const dates = new Map();
+  const dated = entries.map(log => ({day:sessionDay(log), n:log.n}));
+  if (dated.some(log => !log.day)) return dates;
+  let total = 0, index = 0;
+  for (const log of dated.sort((a, b) => a.day.localeCompare(b.day))) {
+    total += log.n;
+    while (index < thresholds.length && total >= thresholds[index]) {
+      dates.set(thresholds[index++], log.day);
+    }
+  }
+  return dates;
 }
 
 export function rewardFor(type, n) {

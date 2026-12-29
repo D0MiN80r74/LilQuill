@@ -348,7 +348,7 @@ async function writersTools(width, height) {
   await press('Save changes');
   await log(page, 'Research', 30);
   assert.doesNotMatch(await text('#notice'), /%/);
-  assert.match(await text('#notice'), /Research · \+30 min · 30 min total/);
+  assert.match(await text('#notice'), /30 min research · 30 min all time/);
   assert.equal(await value(), '0');
   assert.equal(await text('.count strong'), '0');
   assert.equal(await text('.percent'), '0%');
@@ -472,6 +472,104 @@ async function writersTools(width, height) {
 }
 
 
+async function flowerCalendar(width, height) {
+  const page = await open(width, height);
+  const press = name => click(page,name);
+  const text = selector => page.locator(selector).innerText();
+  const original = {
+    night:width === 390, title:'The Salt Garden', goal:50000,
+    books:[{title:'The Sundial', words:0, sessions:1, minutes:40, date:'2026-04-30'}],
+    logs:[
+      {type:'Editing', n:40, date:'2026-04-30', archived:true, note:'Reworked the ending.'},
+      {type:'Writing', n:17000, date:'2026-05-01'},
+      {type:'Planning', n:15, date:'2026-05-02'},
+      {type:'Research', n:35, date:'2026-05-03'},
+      {type:'Writing', n:240, date:'2026-05-05'},
+      {type:'Planning', n:40, date:'2026-05-05'},
+      {type:'Writing', n:530, date:'2026-05-07'},
+      {type:'Research', n:10, date:'2026-05-08'},
+      {type:'Research', n:10, date:'2026-05-08'},
+      {type:'Planning', n:10, date:'2026-05-11'},
+      {type:'Research', n:30, date:'2026-05-12'},
+      {type:'Writing', n:230, date:'2026-05-13'}
+    ]
+  };
+  await seed(page, JSON.stringify(original));
+  assert.deepEqual(await read(page), original);
+  assert.equal(await text('.percent'), '36%');
+  assert.ok(await page.locator('.days [data-day="2026-05-16"]').isDisabled());
+  await log(page, 'Editing',20);
+  assert.equal(await text('.percent'), '36%');
+  assert.match(await text('#notice'), /Editing milestone · 1h/);
+  assert.equal(await page.locator('.imprint img').getAttribute('alt'), 'Cornflower');
+  assert.equal(await page.locator('.today .stamp').count(), 1);
+  if (width < 600) assert.equal(await page.evaluate(() => document.getAnimations().length), 0);
+  await capture(page,'flower-reward');
+  await page.locator('.days .today').click();
+  assert.match(await text('.day-summary'), /20 min editing/);
+  await press('Close');
+  await capture(page,'flower-week');
+  await navigate(page,'Journal');
+  const day = key => page.locator(`.month [data-day="${key}"]`);
+  assert.equal(await page.locator('.month-grid button').count(), 31);
+  assert.ok(await button(page, 'Next month').isDisabled());
+  assert.match(await text('.month-caption'), /10 active days · 12 sessions/);
+  assert.equal(await day('2026-05-08').locator('img').count(), 2);
+  assert.ok(await day('2026-05-16').isDisabled());
+  assert.match(await text('.flower-key'), /20 min/);
+  await capture(page,'flower-calendar');
+  await press('Previous month');
+  assert.equal(await text('.month h2'),'April 2026');
+  await day('2026-04-30').click();
+  assert.match(await text('.day-entries'),/The Sundial/);
+  assert.match(await text('.day-entries'),/Reworked the ending/);
+  await press('Log a session for this day');
+  assert.equal(await page.inputValue('input[type=date]'),'2026-04-30');
+  assert.equal(await text('dialog .subtitle'),original.title);
+  await page.locator('.types label').filter({hasText:'Planning'}).click();
+  await page.fill('#amount','10');
+  await page.fill('textarea','Outline the harbour scene <b>here</b>');
+  await press('Save session');
+  assert.equal(await text('.month h2'),'April 2026');
+  assert.equal((await read(page)).logs.at(-1).day, '2026-04-30');
+  assert.equal(await day('2026-04-30').locator('img').count(), 2);
+  await day('2026-04-30').click();
+  assert.equal(await page.locator('.day-entries b').count(), 0);
+  assert.match(await text('.day-entries'), /harbour scene <b>here/);
+  await capture(page,'flower-day');
+  await press('Close');
+  await press('Next month');
+  await press('Previous month');
+  await press('Today');
+  assert.equal(await text('.month h2'),'May 2026');
+  await navigate(page,'Home');
+  for (const type of ['Editing','Editing','Planning','Research','Writing']) await log(page,type,3);
+  assert.equal(await page.locator('.days .today img').count(), 4);
+  const stamps = await page.locator('.days .today img').evaluateAll(images => images.map(img=>img.src));
+  assert.equal(new Set(stamps).size, 4);
+  await page.reload();
+  await page.locator('.days .today').click();
+  assert.equal(await page.locator('.day-entries li').count(), 6);
+  assert.match(await text('.day-summary'), /3 words · 26 min editing · 3 min planning · 3 min research/);
+  await press('Close');
+  await navigate(page,'Garden');
+  await capture(page,'flower-garden');
+  const tracks = page.locator('.activity-collection button');
+  assert.equal(await tracks.count(), 4);
+  await tracks.nth(1).click();
+  assert.equal(await text('dialog h2'),'Editing milestones');
+  assert.equal(await page.locator('.ranks .earned').count(), 3);
+  assert.match(await text('.flower-heading'), /1h 6m/);
+  await capture(page,'flower-milestones');
+  await page.locator('.ranks .earned button').first().click();
+  assert.match(await text('dialog h2'), /15 May 2026/);
+  await press('Close');
+  await tracks.first().click();
+  assert.match(await text('dialog form > .ranks'),/Story Gardener/);
+  await page.close();
+  console.log('Passed flowers, time milestones, calendar and dated notes',width);
+}
+
 async function narrowLayouts() {
   const page = await open(320, 640);
   const title = 'A'.repeat(90);
@@ -518,6 +616,8 @@ async function narrowLayouts() {
 }
 
 try {
+  await flowerCalendar(390, 844);
+  await flowerCalendar(1280, 900);
   await separateGoals(390, 844);
   await separateGoals(1280, 900);
   await writersTools(390, 844);
