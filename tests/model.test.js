@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {
-  BACKUP, KEY, activeLogs, calendar, dayKey, elapsed, finish, garden, newProject, pauseTimer,
+  BACKUP, KEY, discoverySource, endpaper, selectGardenItem, activeLogs, calendar, dayKey, elapsed, finish, garden, newProject, pauseTimer,
   milestoneDates, monthCalendar, persist, progress, readJournal, rewardFor, timeMilestone, totals, validDay, weekOf
 } from '../model.js';
 
@@ -237,4 +237,81 @@ test('all local dictionary sections have definitions, alternatives and the licen
     }
   }
   assert.ok(total > 78000);
+});
+
+test('the existing 34-hour editing journal is six hours from a Common blue', () => {
+  const s = readJournal(JSON.stringify({title:'Test story',goal:50000,
+    logs:[log(17000), log(1200,'Editing'), log(840,'Editing'), log(60,'Research')]}));
+  const {next, visitors} = garden(s);
+  assert.equal(next.image,'blue');
+  assert.equal(next.at - next.value,360);
+  assert.deepEqual(visitors.filter(v=>v.earned).map(v=>v.image),['bee','firefly']);
+  s.logs.push(log(360,'Editing'));
+  assert.equal(garden(s).visitors.find(v=>v.image==='blue').earned,true);
+  assert.equal(progress(s,totals(s.logs)).wordPercent,34);
+});
+
+test('every specimen and visitor has a source, including hidden arrivals', () => {
+  const s = readJournal(null);
+  s.logs.push(log(100000),log(2400,'Editing'),log(60,'Planning'),log(600,'Research'));
+  for (let i=0; i<94; i++) s.logs.push(log(1));
+  for (let i=0; i<3; i++) {
+    if (i) s.logs.push(log(1,'Planning',{projectId:s.activeId}));
+    finish(s,{title:'Book '+(i+1)});
+  }
+  const {visitors, specimens, next} = garden(s);
+  assert.equal(next,undefined);
+  assert.equal(visitors.length,9);
+  assert.equal(specimens.length,9);
+  for (const item of [...visitors, ...specimens]) {
+    assert.equal(item.earned,true,item.image);
+    assert.ok(discoverySource(s,item).title.startsWith('Book '));
+  }
+  assert.equal(discoverySource(s,visitors.find(v=>v.image==='honeybee')).logIndex,99);
+  assert.equal(discoverySource(s,visitors.find(v=>v.image==='goldfinch')).bookIndex,2);
+  assert.deepEqual(readJournal(JSON.stringify(s)),s);
+});
+
+test('the herbarium follows chronological work, including backdated entries and archived books', () => {
+  const s = readJournal(null);
+  s.logs.push(log(20,'Planning',{day:'2026-05-15'}),log(10,'Editing',{day:'2026-05-10'}));
+  const lavender = garden(s).specimens[0];
+  assert.equal(discoverySource(s,lavender).logIndex,0);
+  finish(s,{title:'Garden journal'});
+  assert.deepEqual(discoverySource(s,lavender),{
+    logIndex:0, title:'Garden journal', day:'2026-05-15', date:'1/2/2025'
+  });
+  assert.equal(discoverySource(s,garden(s).specimens.find(p=>p.image==='cherry')),undefined);
+});
+
+test('purchases debit once and never change historical receipts or a bound book', () => {
+  const s = readJournal(raw);
+  assert.equal(endpaper(s,0).Writing,5000);
+  assert.equal(endpaper(s,0).Planning,0);
+  const original = garden(s).balance;
+  assert.throws(()=>selectGardenItem(s,'unknown'));
+  selectGardenItem(s,'lily');
+  assert.equal(garden(s).balance,original-120);
+  selectGardenItem(s,'lily');
+  assert.deepEqual(s.gardenKit.choices,{});
+  assert.throws(()=>selectGardenItem(s,'water'),/more leaves/);
+  selectGardenItem(s,'lily');
+  assert.equal(garden(s).balance,original-120);
+  assert.deepEqual(s.owned,old.owned);
+  finish(s,{title:'Last light'});
+  const print = structuredClone(endpaper(s,1));
+  assert.deepEqual(print.choices,{seed:'lily'});
+  assert.equal(print.night,true);
+  assert.equal(print.books,2);
+  selectGardenItem(s,'himalayan');
+  s.night = false;
+  s.logs.push(log(300,'Research',{projectId:s.activeId}));
+  assert.deepEqual(endpaper(readJournal(JSON.stringify(s)),1),print);
+  assert.equal(garden(s).balance,original-120+100-80+150);
+  for (const kit of [
+    {owned:['lily','lily'],choices:{}}, {owned:[],choices:{seed:'lily'}},
+    {owned:['lily'],choices:{palette:'lily'}}, {owned:['fake'],choices:{}}
+  ]) assert.throws(()=>readJournal(JSON.stringify({...s,gardenKit:kit})),/Invalid journal/);
+  s.books[1].endpaper.choices.seed = '<unknown>';
+  assert.throws(()=>readJournal(JSON.stringify(s)),/Invalid journal/);
 });

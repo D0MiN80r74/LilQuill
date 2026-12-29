@@ -1,6 +1,6 @@
-import {elapsed} from './model.js?v=6';
+import {elapsed} from './model.js?v=7';
 import {escape} from './format.js';
-import {stamp} from './activity.js?v=6';
+import {stamp} from './activity.js?v=7';
 import {icon} from './icons.js?v=4';
 
 export function clockText(timer) {

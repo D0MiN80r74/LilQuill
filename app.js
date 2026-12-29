@@ -1,13 +1,16 @@
 import {
   KEY, TYPES, TIMED_TYPES, STAGES, activeLogs, calendar, current, dayKey, finish, garden, newProject, persist,
-  monthCalendar, pauseTimer, progress, readJournal, rewardFor, selectProject, sessionDay, timeMilestone, totals, validDay
-} from './model.js?v=6';
-import {views, action, covers, cover, dateLabel, stats, projectProgress, timeGoalFields} from './views.js?v=6';
+  monthCalendar, pauseTimer, progress, readJournal, rewardFor, selectGardenItem, selectProject, sessionDay, timeMilestone, totals, validDay
+} from './model.js?v=7';
+import {views, action, covers, cover, dateLabel, stats, projectProgress, timeGoalFields} from './views.js?v=7';
 import {escape, num, leaves, minutes, words, percent} from './format.js';
 import {icon} from './icons.js?v=4';
 import {bindThesaurus} from './thesaurus.js';
-import {dailyRecord, flowers, milestoneRecord, monthView, stamp as flowerStamp} from './activity.js?v=6';
-import {clockText, displayTimer, timerView} from './stopwatch.js?v=6';
+import {dailyRecord, flowers, milestoneRecord, monthView, stamp as flowerStamp} from './activity.js?v=7';
+import {clockText, displayTimer, timerView} from './stopwatch.js?v=7';
+import {art} from './landscape.js?v=7';
+import {CATALOG} from './cultivation.js?v=7';
+import {herbarium, cabinet, visitorRecord, itemRecord, bookGarden, journalCover} from './garden.js?v=7';
 
 const $ = selector => document.querySelector(selector);
 const main = $('main');
@@ -22,7 +25,7 @@ const backupControls = `<p>Progress is stored only in this browser. Keep a copy 
 
 function render() {
   if (!state) return;
-  const key = location.hash.slice(1);
+  const [key, section, which] = location.hash.slice(1).split('/');
   page = Object.hasOwn(views, key) ? key : 'home';
   renderedDay = dayKey();
   document.documentElement.dataset.theme = state.night ? 'evening' : 'paper';
@@ -30,13 +33,14 @@ function render() {
   $('nav').innerHTML = Object.keys(views).map(k =>
     `<a href="#${k}" ${page === k ? 'aria-current="page"' : ''}>${icon(k, 19)}${k[0].toUpperCase() + k.slice(1)}</a>`).join('');
   const growth = garden(state);
-  $('.utilities').innerHTML = `<a class="balance" href="#garden" aria-label="${leaves(growth.balance)}, view garden">
+  $('.utilities').innerHTML = `<a class="balance" href="#garden/cabinet" aria-label="${leaves(growth.balance)}, open seed cabinet">
     ${icon('leaf', 19)}${leaves(growth.balance)}</a>${action('settings', 'Settings', 'settings', 22)}`;
-  main.innerHTML = views[page](state, growth, selectedMonth);
+  const subview = page === 'garden' && (section === 'herbarium' ? herbarium : section === 'cabinet' ? cabinet : null);
+  main.innerHTML = subview ? subview(state, growth, which) : views[page](state, growth, selectedMonth);
   displayTimer(current(state));
   if (page === 'thesaurus') bindThesaurus(main, state.savedWords ?? [], savedWords =>
     save({...state, savedWords}), notify);
-  document.title = `${page[0].toUpperCase() + page.slice(1)} · LilQuill`;
+  document.title = (main.querySelector('h1')?.textContent || page) + ' · LilQuill';
 }
 
 function load() {
@@ -57,8 +61,11 @@ function notify(message) {
   clearTimeout(noticeTimer);
   if (typeof message === 'string') notice.textContent = message;
   else {
-    const {type, headline, detail} = message;
-    notice.innerHTML = `<div class="imprint">${flowerStamp(type, true)}
+    const {type, headline, detail, visitor} = message;
+    const illustration = visitor
+      ? `<img class="arrival" alt="" src="${art(visitor.image)}">`
+      : flowerStamp(type, true);
+    notice.innerHTML = `<div class="imprint">${illustration}
       <div><strong>${escape(headline)}</strong><small>${escape(detail)}</small></div>
       ${action('dismiss', 'Dismiss celebration', 'close', 17)}</div>`;
   }
@@ -193,6 +200,7 @@ function logSession(initialDate = dayKey(), timer) {
     const after = garden(next);
     const grown = after.stage > before.stage;
     const flower = after.specimens.find((p, i) => p.earned && !before.specimens[i].earned);
+    const arrivals = after.visitors.filter((v, i) => v.earned && !before.visitors[i].earned);
     const data = totals(activeLogs(next));
     const target = writing ? state.goal : current(next).timeGoals?.[type];
     const reached = target && data[type] - n < target && data[type] >= target;
@@ -219,8 +227,9 @@ function logSession(initialDate = dayKey(), timer) {
     } else {
       summary = minutes(data[type]) + ' on this draft';
     }
-    const detail = [credited + (writing ? '' : ' ' + type.toLowerCase()), summary, '+' + leaves(reward)].join(' · ');
-    if (!commit(next, {type, day:date, headline, detail})) return;
+    const detail = [credited + (writing ? '' : ' ' + type.toLowerCase()), summary, '+' + leaves(reward),
+      arrivals.length && arrivals.map(v => v.name).join(' and ') + ' discovered'].filter(Boolean).join(' · ');
+    if (!commit(next, {type, day:date, headline, detail, visitor:arrivals.at(-1)})) return;
     document.querySelector(`[data-day="${date}"] .bouquet`)?.classList.add('new-flower');
     if (grown) $('.plate')?.classList.add('unfold');
     chime();
@@ -339,13 +348,14 @@ function showBook(index, fresh = false) {
   const split = Number.isSafeInteger(b.editing) && Number.isSafeInteger(b.planning);
   modal(fresh ? 'A book of your own' : 'Book details', `<div class="book-details ${fresh ? 'unfold' : ''}">
     ${cover(b)}<h3>${escape(b.title)}</h3>
+    <button class="link" type="button" data-action="endpaper" data-index="${index}">${icon('garden',17)} View garden endpapers</button>
     ${b.author ? `<p>by ${escape(b.author)}</p>` : ''}
     <p>Completed ${b.day ? dateLabel(b.day) : escape(b.date)}</p>
     ${b.dedication ? `<blockquote>${escape(b.dedication)}</blockquote>` : ''}
     ${stats([['Words', num(b.words)], ['Sessions', num(b.sessions)],
       ...(split ? [['Editing', minutes(b.editing)], ['Planning', minutes(b.planning)]] : [['Editing & planning', minutes(b.minutes)]]),
       ...(b.research ? [['Research', minutes(b.research)]] : [])])}
-    <p class="reward">${icon('leaf', 16)} California poppy · +100 leaves</p>
+    <p class="reward">${icon('leaf', 16)} ${index === 0 ? 'California poppy · Nesting robin' : index === 2 ? 'Goldfinch' : 'Book finished'} · +100 leaves</p>
   </div>`);
 }
 
@@ -404,6 +414,20 @@ function showPlant(p) {
     <p>${p.need || 'Wild rose · Rosa canina'}</p>`);
 }
 
+function inspectItem(i) {
+  const item = CATALOG[i];
+  const {label, body} = itemRecord(state, garden(state), i);
+  const confirm = () => {
+    const next = structuredClone(state);
+    selectGardenItem(next, item.id);
+    const active = next.gardenKit.choices[item.group] === item.id;
+    if (commit(next, item.name + (active ? ' selected.' : ' put away.'))) {
+      document.querySelector(`[data-action=inspect][data-index="${i}"]`)?.focus({preventScroll:true});
+    }
+  };
+  modal(item.name, body, label ? confirm : null, label);
+}
+
 function moveMonth(direction) {
   const first = new Date((selectedMonth ?? dayKey().slice(0, 7)) + '-01T12:00:00');
   first.setMonth(first.getMonth() + direction);
@@ -430,7 +454,15 @@ const actions = {
   settings: () => settings(false), weekly: () => settings(true),
   new: () => editProject(true), edit: () => editProject(false), projects: manuscripts,
   close: () => dialog.close(), finish: finishProject, book: i => showBook(i), session: showSession,
-  stage: i => showPlant(STAGES[i]), specimen: i => showPlant(garden(state).specimens[i]),
+  stage: i => showPlant(STAGES[i]),
+  visitor: i => {
+    const v = garden(state).visitors[i];
+    modal(v.name, visitorRecord(state,v));
+  },
+  inspect: inspectItem,
+  endpaper: i => modal('Garden endpapers', bookGarden(state,i)),
+  cover: () => modal('Journal cover', journalCover(state.gardenKit.choices.cover) +
+    '<a class="link" href="#garden/cabinet/cover">Choose a cover ' + icon('arrow',16) + '</a>'),
   export: download, import: () => $('#import').click(),
   switch: i => {
     const next = structuredClone(state);

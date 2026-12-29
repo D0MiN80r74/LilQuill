@@ -1,0 +1,162 @@
+/* The same botanical plate is set on the garden page, home and endpapers. */
+.landscape {
+  display: block;
+  width: 100%;
+  position: relative;
+  aspect-ratio: 1.12;
+  overflow: hidden;
+  isolation: isolate;
+}
+.piece, .landscape svg { position: absolute; pointer-events: none }
+.piece { transform-origin: center bottom; filter: saturate(.8) }
+.piece.mirror { transform: scaleX(-1) }
+.landscape .horizon, .landscape .cane { inset: 0; width: 100%; height: 100% }
+.landscape .horizon { color: var(--sage); opacity: .47; mask-image: linear-gradient(90deg, transparent, black 17%, black 83%, transparent) }
+/* The original plate includes a tiny bee. The live garden places its own. */
+.landscape .rose { clip-path: polygon(0 0, 67% 0, 71% 16%, 100% 18%, 100% 100%, 0 100%) }
+.imprint .arrival { aspect-ratio: 1; object-fit: contain; flex-shrink: 0 }
+.landscape .moss { filter: saturate(.6) }
+.landscape .oats { opacity: .76; filter: saturate(.55) }
+.landscape .bee, .landscape .blue, .landscape .moth, .landscape .ladybird,
+.landscape .honeybee, .landscape .firefly, .landscape .hummingbird, .landscape .robin, .landscape .goldfinch { object-fit: contain }
+.landscape.autumn { filter: sepia(.35) hue-rotate(-16deg) saturate(1.2) }
+.landscape.heirloom { filter: sepia(.78) saturate(.76) }
+.landscape .flicker { filter: drop-shadow(0 0 2px #edbd48) }
+.fern { clip-path: polygon(0 0,100% 0,100% 42%,77% 72%,64% 85%,64% 100%,0 100%) }
+.cherry { clip-path: polygon(27% 0,100% 0,100% 100%,0 100%,0 80%,16% 68%,27% 41%) }
+.plate:has(.landscape) { display: grid; place-items: center; container-type: size }
+.plate .landscape { width: min(100%, 112cqh) }
+@media (prefers-reduced-motion: no-preference) {
+  .living-garden .hovering, .plate .hovering { animation: alight 3.6s ease-out }
+  .living-garden .flicker, .plate .flicker { animation: glimmer 2.1s ease-in-out 2 }
+  .living-garden .flicker:nth-last-child(2) { animation-delay: .35s }
+  .press .botanical { animation: ink .42s ease-out }
+  @keyframes alight {
+    0% { translate: 70% -65%; opacity: .12 }
+    40% { translate: 10% -20%; opacity: 1 }
+    66% { translate: -8% -32% }
+    100% { translate: 0 0 }
+  }
+  @keyframes glimmer { 40% { opacity: .3 } }
+  @keyframes ink { from { opacity: .15 } }
+}
+.garden-heading { border: 0; padding: 41px 0 12px }
+.garden-heading .link, .back { color: var(--green) }
+.back, .press a:first-of-type { transform: rotate(180deg) }
+.garden-layout, .herbarium { display: grid; grid-template-columns: 55% 39%; gap: 6%; align-items: start }
+.living-garden { margin: 0; text-align: center }
+.living-garden figcaption { font: italic 450 1.22rem/1.35 var(--serif); margin: 7px auto 12px; text-wrap: balance; color: var(--muted) }
+.garden-actions { padding-top: 34px }
+.garden-actions .divider { display: none }
+.next-visitor {
+  width: 100%; display: flex; justify-content: space-between; text-align: left;
+  padding: 30px 0; gap: 15px; border-top: 1px solid var(--line);
+}
+.next-visitor .botanical { width: 27%; max-height: 108px; object-fit: contain; filter: saturate(.54) }
+.next-text { display: flex; flex: 1; flex-direction: column; color: var(--muted); gap: 6px }
+.next-text strong { font: 475 1.95rem/1.08 var(--serif); color: var(--ink); letter-spacing: -.03em }
+.next-text .rail { margin: 4px 0 0; height: 5px }
+.next-text .rail span { background: var(--green) }
+.next-visitor:has(.blue) .rail span { background: #587591 }
+[data-theme=evening] .next-visitor:has(.blue) .rail span { background: #a9c3df }
+.kicker { font: 600 .77rem/1.45 'DM Sans',sans-serif; text-transform: uppercase; letter-spacing: .16em; color: var(--green) }
+.garden-row { border-top: 1px solid var(--line) }
+.garden-row summary, .shop-link {
+  display: flex; width: 100%; align-items: center; justify-content: space-between;
+  gap: 9px; min-height: 66px; padding: 14px 0;
+  font: 470 1.46rem/1.2 var(--serif); letter-spacing: -.02em; cursor: pointer;
+}
+.garden-row summary::-webkit-details-marker { display: none }
+.garden-row small { margin-left: auto; font: 500 .88rem/1.3 'DM Sans',sans-serif; letter-spacing: 0 }
+.garden-row[open] > summary svg { transform: rotate(90deg) }
+.garden-actions .activity-collection h2 { display: none }
+.garden-actions .activity-collection p { margin: 0 0 12px }
+.garden-actions .plates { grid-template-columns: repeat(2,1fr); gap: 9px }
+.garden-actions .plates img { height: 96px; margin: 12px 0 }
+.garden-actions .plates span { font-size: 1.12rem }
+.garden-actions .plates small { margin: 0 auto }
+.visitor-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 12px }
+.visitor-grid button { justify-content: start; flex-direction: column; font-size: .85rem; min-width: 0 }
+.visitor-grid button > * { width: 70px; height: 65px; object-fit: contain }
+.visitor-record { text-align: center }
+.visitor-record img { height: 180px; margin: 30px auto; object-fit: contain }
+.sketch .botanical { filter: grayscale(1) contrast(.87); opacity: .45 }
+.visitor-grid, .garden-actions .plates, .garden-actions .activity-collection { padding-bottom: 17px }
+.garden-row summary:hover, .shop-link:hover, .next-visitor:hover strong { color: var(--green) }
+
+/* A hand-pressed specimen with turnable plates. */
+.herbarium { align-items: center; padding-top: 20px }
+.press { position: relative; display: flex; align-items: center; justify-content: space-between; aspect-ratio: 1.05; min-width: 0 }
+.press .kicker { position: absolute; top: 5%; left: 1%; z-index: 1 }
+.press img { position: absolute; inset: 0 11%; width: 78%; height: 100%; object-fit: contain; transform: rotate(-7deg) }
+.press .icon { z-index: 1 }
+.press.found:after { content: ''; position: absolute; bottom: 16%; left: 41%; width: 16%; height: 5%; background: #e9d7a78c; border: 1px solid #aa885130; transform: rotate(15deg); pointer-events: none }
+.press.found:has(.lavender)::after { left: 36% }
+.press:has(.lavender) img { transform: rotate(11deg) }
+.plate-label { text-align: center; min-width: 0 }
+.plate-label h2 { font-size: 2.55rem }
+.plate-label i { font: italic 450 1.34rem/1.4 var(--serif); color: var(--green) }
+.plate-label .divider { margin: 20px 0 }
+.acquisition { text-align: left; padding-bottom: 14px; border-bottom: 1px solid var(--line) }
+.acquisition p { margin-top: 6px; font-size: 1rem; color: var(--ink) }
+.acquisition .source-line { color: var(--muted); font-size: .89rem }
+.plant-index { display: flex; justify-content: center; flex-wrap: wrap; gap: 9px; margin: 14px 0 }
+.plant-index .specimen { width: 16%; max-width: 62px; display: grid; place-items: center; padding: 0 0 5px; min-height: 0; border-bottom: 2px solid transparent }
+.plant-index .specimen[aria-current] { border-color: var(--sage) }
+.plant-index .specimen img { width: 100%; height: 55px; object-fit: contain; margin: 0 }
+.plate-count { font-size: .88rem }
+
+/* The leaf cabinet and bound editions. */
+.shop-note { max-width: 590px }
+.shop-tabs { display: flex; gap: 7%; margin: 24px 0; border-bottom: 1px solid var(--line); align-items: stretch }
+.shop-tabs a { display: grid; place-items: center; min-height: 48px; color: var(--muted); font-weight: 500; border-bottom: 2px solid transparent }
+.shop-tabs a[aria-current] { border-color: var(--green); color: var(--green); font-weight: 650 }
+.catalog { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 30px }
+.catalog button { display: flex; flex-direction: column; gap: 5px; justify-content: flex-start; padding-block: 12px }
+.catalog strong { font: 460 1.42rem/1.15 var(--serif); margin-top: 11px }
+.catalog small { display: flex; gap: 6px; align-items: center; min-height: 29px; font-size: .93rem }
+.item-record { text-align: center }
+.item-record .landscape { width: min(100%,300px); margin: auto }
+.special-cover { width: 166px; padding: 11px 11px 11px 16px; margin: 25px auto }
+.special-cover .foil img { filter: none; width: 73%; height: 72cqw }
+.special-cover .foil { font-size: 15cqw }
+.journal-title { display: flex; gap: 20px; align-items: center }
+.journal-title .book { width: 64px; margin: 0; padding: 4px 4px 4px 7px }
+.endpaper { margin: 20px 0; padding: 18px; outline: 1px solid #a1895c88; outline-offset: -7px; background: #faf8f1; text-align: center; color: #282f29 }
+.endpaper[data-theme=evening] { background: #202923; color: #f3efe1 }
+.endpaper p { color: inherit; font-size: .85rem }
+.endpaper h3 { font-style: italic }
+@media (max-width: 820px) {
+  .garden-layout, .herbarium { display: block; max-width: 560px; margin: auto }
+  .garden-heading { padding: 27px 0 4px }
+  .garden-actions { padding-top: 0 }
+  .garden-actions .divider { display: flex; margin: 13px 0 3px }
+  .next-visitor { border: 0; padding: 17px 0 23px }
+  .next-text { font-size: .91rem }
+  .next-text strong { font-size: 1.72rem }
+  .living-garden { margin-inline: -3% }
+  .living-garden .landscape { aspect-ratio: 1.04 }
+  .living-garden figcaption { font-size: 1.07rem }
+  .garden-row summary, .shop-link { min-height: 59px; font-size: 1.32rem }
+  .herbarium { padding: 0 }
+  .press { aspect-ratio: 1.12 }
+  .press a:first-of-type { margin-left: -11px }
+  .press a:last-of-type { margin-right: -11px }
+  .plate-label h2 { font-size: 2.15rem; margin-top: 9px }
+  .plate-label .divider { margin: 10px 0 13px }
+  .plate-label i { font-size: 1.17rem }
+  .catalog { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px }
+  .catalog strong { font-size: 1.19rem }
+  .catalog .book { width: min(135px, 93%); padding: 7px 7px 7px 12px; margin: 0 auto }
+  .shop-tabs { gap: 0; justify-content: space-between; font-size: .86rem }
+  .journal-title { gap: 12px }
+  .journal-title .book { width: 43px }
+}
+@media (max-width: 390px) {
+  .garden-heading h1 { font-size: 2.17rem }
+  .shop-tabs { font-size: .8rem }
+  .journal-title h1 { font-size: 1.96rem }
+  .journal-title { gap: 8px }
+  .journal-title .book { width: 35px }
+  .page-title:has(.special-cover) .primary { padding-inline: 10px; font-size: .82rem }
+}

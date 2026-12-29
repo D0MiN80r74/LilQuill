@@ -1,5 +1,7 @@
-import {activityCollection, dayButton, monthView} from './activity.js?v=6';
-import {STAGES, TIMED_TYPES, TYPES, activeLogs, calendar, current, dayKey, monthCalendar, progress, sessionDay, totals} from './model.js?v=6';
+import {gardenPage, journalCover} from './garden.js?v=7';
+import {art, landscape} from './landscape.js?v=7';
+import {dayButton, monthView} from './activity.js?v=7';
+import {STAGES, TIMED_TYPES, TYPES, activeLogs, calendar, current, dayKey, monthCalendar, progress, sessionDay, totals} from './model.js?v=7';
 import {icon, divider} from './icons.js?v=4';
 import {thesaurus} from './thesaurus.js';
 import {escape, num, words, minutes, percent} from './format.js';
@@ -108,7 +110,7 @@ export function timeGoalFields(goals = {}, expanded = false) {
   </details>`;
 }
 
-function home(s, {stage}) {
+function home(s, {stage, print}) {
   const data = totals(activeLogs(s));
   const {wordPercent, time} = progress(current(s), data);
   const plant = STAGES[stage];
@@ -123,8 +125,8 @@ function home(s, {stage}) {
       ${logButton}
     </div>
     <a class="plate ${plant.image}" href="#garden">
-      <img src="./assets/${plant.image}.webp" alt="">
-      <span class="figure">Fig. ${stage + 1} <span>—</span> Wild rose</span>
+      ${print.sessions || s.gardenKit ? landscape(print) : `<img src="./assets/${plant.image}.webp" alt="">
+      <span class="figure">Fig. ${stage + 1} <span>—</span> Wild rose</span>`}
       <span class="sr"> · ${plant.name}. View garden</span>
     </a>
   </section>
@@ -153,7 +155,9 @@ function journal(s, {all}, monthKey = dayKey().slice(0,7)) {
   const thisMonth = monthCalendar(s.logs, today.slice(0, 7));
   const month = totals(thisMonth.flatMap(day => day.entries));
   const daily = thisMonth.find(day => day.key === today);
-  return `<div class="page-title"><h1>Journal</h1>${logButton}</div>
+  return `<div class="page-title"><div class="journal-title">
+    ${s.gardenKit?.choices.cover ? `<button data-action="cover" aria-label="View journal cover">${journalCover(s.gardenKit.choices.cover)}</button>` : ''}
+    <h1>Journal</h1></div>${logButton}</div>
     <div class="timeline">
       <section class="month" aria-label="Activity calendar">
         ${monthView(s, monthKey, monthKey === today.slice(0, 7) ? thisMonth : undefined)}
@@ -180,36 +184,12 @@ function journal(s, {all}, monthKey = dayKey().slice(0,7)) {
     <section class="history"><h2>Session history</h2>${sessionList(s)}</section>`;
 }
 
-function gardenView(s, {all, stage, growth, specimens}) {
-  const next = STAGES[stage + 1];
-  return `<div class="page-title"><h1>Garden</h1></div>
-    <section class="growth">
-      <h2>Wild rose</h2>
-      <p>${next ? `${num(next.at - growth)} more growth points to ${next.name}. Your rose earns one point per word and ten per minute of editing, planning or research.` : 'Your rose has reached maturity. Revisit any stage below.'}</p>
-      <div class="plates">${STAGES.map((p, i) =>
-        `<button data-action="stage" data-index="${i}" ${i > stage ? 'disabled' : ''}>
-          <img alt="" src="./assets/${p.image}.webp">
-          <span>${p.name}</span><small>${i > stage ? icon('lock', 14) + ' ' + num(p.at) + ' growth points' : (i === stage ? 'Current stage' : 'Collected')}</small>
-        </button>`).join('')}</div>
-    </section>
-    ${divider}
-    <div class="spread garden">
-      <section><h2>Pressed flowers</h2>${specimens.map((p, i) =>
-        `<button class="specimen" data-action="specimen" data-index="${i}" ${p.earned ? '' : 'disabled'}>
-          <img src="./assets/${p.image}.webp" alt="">
-          <span>${p.name}<small>${p.need}</small></span>${icon(p.earned ? 'check' : 'lock', 16)}
-        </button>`).join('')}</section>
-      ${activityCollection(all)}
-    </div>
-    <p class="footnote">You earn leaves with every session and 100 for each finished book. Your garden keeps growing across all manuscripts.</p>`;
-}
-
 export const covers = {'#394e40': 'Forest', '#874a3d': 'Russet', '#3e5069': 'Indigo', '#704454': 'Plum', '#816330': 'Ochre'};
 export function cover(book) {
   const color = /^#[a-f0-9]{6}$/i.test(book.color) ? book.color : '#394e40';
   return `<span class="book" style="--cloth:${color}">
     <span class="foil"><span class="book-title">${escape(book.title)}</span>
-    <img src="./assets/poppy.webp" alt=""><span class="author">${escape(book.author)}</span></span>
+    <img src="${art(({indigo:'cornflower', claret:'cherry'})[book.endpaper?.choices.cover] || 'poppy')}" alt=""><span class="author">${escape(book.author)}</span></span>
   </span>`;
 }
 
@@ -222,5 +202,5 @@ function library(s) {
         <button class="link" data-action="projects">My manuscripts ${icon('arrow', 17)}</button></div>`}`;
 }
 
-export const views = {home, journal, garden: gardenView, library, thesaurus};
+export const views = {home, journal, garden: gardenPage, library, thesaurus};
 export {stats, dateLabel};

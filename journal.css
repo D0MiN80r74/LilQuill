@@ -208,7 +208,7 @@ progress::-moz-progress-bar { background: var(--sage) }
   width: 100%;
   margin-top: 15px;
 }
-.plate img {
+.plate > img {
   position: absolute;
   height: 114%;
   top: -7%;
@@ -217,7 +217,7 @@ progress::-moz-progress-bar { background: var(--sage) }
   filter: saturate(.86);
   transition: transform .6s ease;
 }
-.plate.bloom img {
+.plate.bloom > img {
   top: 6%;
   height: 85%;
   transform: translateX(-50%) rotate(-7deg);
@@ -513,7 +513,7 @@ fieldset input:focus-visible + span { outline: 2px solid var(--green); outline-o
   .hero { grid-template-columns: minmax(0,1fr); padding: 14px 0 22px }
   .manuscript { padding: 0; display: contents }
   .plate { grid-row: 3; margin: 0 auto 15px; height: clamp(180px, 55vw, 246px) }
-  .plate img { height: 115%; top: -8%; left: 49% }
+  .plate > img { height: 115%; top: -8%; left: 49% }
   .figure { font-size: .94rem; bottom: 4%; right: 5% }
   .figure span { margin: 0 1px }
   .hero .eyebrow { justify-self: center; font-size: .695rem; gap: 6px }

@@ -39,7 +39,8 @@ async function capture(page, name, audit = true) {
   await page.evaluate(async () => {
     await document.fonts.ready;
     await Promise.all([...document.images].map(img => img.decode()));
-    await Promise.all(document.getAnimations().map(animation => animation.finished.catch(() => {})));
+    // Playwright fast-forwards finite animations when capturing. Waiting for
+    // a visitor to land first can outlast the six-second session receipt.
   });
   await layout(page);
   const label = `${name}-${page.viewportSize().width}`;
@@ -141,10 +142,12 @@ async function run(width, height) {
   await shot('progress');
   await nav('Garden');
   assert.equal(await page.locator('.plates button:enabled').count(), 2);
-  assert.equal(await page.locator('.specimen:enabled').count(), 1);
   await shot('garden');
-  await page.locator('.specimen:enabled').click();
-  assert.equal(await text('dialog h2'), 'Lavender');
+  await page.getByRole('link', {name:'Herbarium'}).click();
+  assert.equal(await text('.plate-label h2'), 'Lavender');
+  assert.equal(await page.locator('.specimen.found').count(), 4);
+  await press('View journal entry');
+  assert.match(await text('dialog h2'), /Planning/);
   await close();
   await nav('Journal');
   assert.match(await text('.current'), /2,200 words per writing day/);
@@ -643,6 +646,7 @@ async function flowerCalendar(width, height) {
   await press('Close');
   await navigate(page,'Garden');
   await capture(page,'flower-garden');
+  await page.locator('summary').filter({hasText:'Activity milestones'}).click();
   const tracks = page.locator('.activity-collection button');
   assert.equal(await tracks.count(), 4);
   await tracks.nth(1).click();
@@ -678,6 +682,25 @@ async function narrowLayouts() {
     }
   }
   await page.setViewportSize({width:320, height:640});
+  await navigate(page,'Library');
+  await page.locator('.books button').click();
+  await click(page,'View garden endpapers');
+  assert.match(await page.locator('.endpaper').innerText(), /From this book’s records/);
+  await layout(page);
+  await click(page,'Close');
+  await navigate(page,'Garden');
+  for (const row of await page.locator('.garden-row summary').all()) await row.click();
+  await layout(page);
+  await page.locator('.garden-heading a').click();
+  await page.locator('.specimen[href$="/dogrose"]').click();
+  await page.locator('.source-line').waitFor();
+  await layout(page);
+  await page.locator('.balance').click();
+  for (const tab of ['Rare seeds','Palettes','Habitats','Covers']) {
+    await page.getByRole('link',{name:tab,exact:true}).click();
+    await page.locator('.shop-tabs [aria-current]').filter({hasText:tab}).waitFor();
+    await layout(page);
+  }
   await navigate(page, 'Home');
   await page.locator('.eyebrow').click();
   await click(page, 'New manuscript');
@@ -704,7 +727,137 @@ async function narrowLayouts() {
   console.log('Passed narrow layouts, long titles and over-goal counts');
 }
 
+async function livingGarden(width, height) {
+  const page = await open(width, height);
+  const press = name => click(page, name);
+  const text = selector => page.locator(selector).innerText();
+  const link = name => page.getByRole('link', {name, exact:true}).click();
+  const inspect = i => page.locator(`[data-action=inspect][data-index="${i}"]`).click();
+  await navigate(page,'Garden');
+  assert.equal(await page.locator('.living-garden .bee').count(),0);
+  await page.locator('.balance').click();
+  await inspect(0);
+  assert.match(await text('dialog'),/Collect 50 more/);
+  assert.equal(await page.locator('dialog [type=submit]').count(),0);
+  await press('Close');
+  assert.equal(await read(page),null);
+  const logs = [['Writing',17000],['Editing',1200],['Editing',840],['Research',60]]
+    .map(([type,n], i) => ({type,n,date:'2026-05-' + (10+i),note:'Entry '+i}));
+  const journal = {title:'Test story',goal:50000,logs,night:width < 600};
+  await seed(page, JSON.stringify(journal));
+  await navigate(page,'Garden');
+  assert.match(await text('.next-visitor'),/Common blue/);
+  assert.match(await text('.next-visitor'),/34h of 40h editing/);
+  for (const key of ['dogrose','cornflower','violet','bee']) {
+    assert.ok(await page.locator('.living-garden .'+key).isVisible());
+  }
+  assert.equal(await page.locator('.living-garden .blue, .living-garden .calendula').count(),0);
+  assert.equal(await page.locator('.living-garden .firefly').count(),width < 600 ? 3 : 0);
+  if (width < 600) assert.equal(await page.evaluate(() => document.getAnimations().length),0);
+  await capture(page,'garden-journal');
+  await page.locator('.next-visitor').click();
+  assert.match(await text('dialog'),/Edit for 40 hours/);
+  await press('Close');
+  await link('Herbarium');
+  await capture(page,'herbarium');
+  assert.equal(await text('.plate-label h2'),'Lavender');
+  await link('Next specimen');
+  await page.locator('.plate-label h2').filter({hasText:'Forget-me-not'}).waitFor();
+  await link('Previous specimen');
+  await page.locator('.plate-label h2').filter({hasText:'Lavender'}).waitFor();
+  await page.locator('.specimen[href$="/calendula"]').click();
+  await page.locator('.press.sketch').waitFor();
+  assert.equal(await page.locator('.acquisition button').count(),0);
+  await page.locator('.specimen[href$="/cornflower"]').click();
+  await press('View journal entry');
+  assert.equal(await text('dialog h2'),'Editing');
+  assert.match(await text('dialog'),/Entry 1/);
+  await press('Close');
+  await page.locator('.garden-heading a').click();
+  await page.locator('.shop-link').click();
+  await page.locator('.catalog').waitFor();
+  await capture(page,'seed-cabinet');
+  await inspect(0);
+  await press('Close');
+  assert.deepEqual(await read(page),journal);
+  await inspect(0);
+  await press('Get for 80 leaves');
+  assert.equal(await text('.balance'),'1,850 leaves');
+  await inspect(0);
+  await press('Put away');
+  assert.deepEqual((await read(page)).gardenKit.choices,{});
+  await inspect(0);
+  await press('Use in garden');
+  assert.equal(await text('.balance'),'1,850 leaves');
+  for (const [name, index, cost] of [['Palettes',3,60],['Habitats',5,150],['Covers',7,75]]) {
+    await link(name);
+    await inspect(index);
+    await press('Get for '+cost+' leaves');
+  }
+  await page.reload();
+  assert.equal(await text('.balance'),'1,565 leaves');
+  const kit = {seed:'himalayan',palette:'autumn',setting:'woodland',cover:'indigo'};
+  assert.deepEqual((await read(page)).gardenKit.choices,kit);
+  await navigate(page,'Home');
+  await log(page,'Editing',360);
+  assert.match(await text('#notice'),/Common blue discovered/);
+  assert.match(await page.locator('.imprint img').getAttribute('src'),/blue.webp/);
+  await capture(page,'garden-arrival');
+  assert.match(await text('.percent'),/34%/);
+  assert.equal(await page.locator('.plate .blue').count(),1);
+  await press('Dismiss celebration');
+  await log(page,'Planning',60);
+  assert.match(await text('#notice'),/Seven-spot ladybird/);
+  await navigate(page,'Garden');
+  for (const key of ['blue','ladybird','calendula','himalayan','horizon']) {
+    assert.ok(await page.locator('.living-garden .autumn .'+key).isVisible());
+  }
+  await page.locator('summary').filter({hasText:'Garden visitors'}).click();
+  assert.equal(await page.locator('.visitor-grid button:disabled').count(),2);
+  await capture(page,'garden-visitors');
+  await press('Common blue');
+  await press('View journal entry');
+  assert.equal(await text('dialog h2'),'Editing');
+  assert.match(await text('dialog'),/6h/);
+  await press('Close');
+  await navigate(page,'Journal');
+  await press('View journal cover');
+  await capture(page,'journal-cover');
+  await press('Close');
+  await press('Finish manuscript');
+  await press('Add to library');
+  await page.waitForURL('**/#library');
+  await press('View garden endpapers');
+  assert.ok(await page.locator('.endpaper .robin').isVisible());
+  assert.ok(await page.locator('.endpaper .poppy').isVisible());
+  const print = (await read(page)).books[0].endpaper;
+  assert.deepEqual(print.choices,kit);
+  await capture(page,'endpaper');
+  await press('Back to book');
+  await press('Close');
+  await navigate(page,'Home');
+  await log(page,'Writing',50000);
+  await page.reload();
+  assert.ok(await page.locator('.plate .hummingbird').isVisible());
+  await navigate(page,'Library');
+  await page.locator('.books button').click();
+  await press('View garden endpapers');
+  assert.deepEqual((await read(page)).books[0].endpaper,print);
+  assert.equal(await page.locator('.endpaper .hummingbird').count(),0);
+  await press('Close');
+  await navigate(page,'Garden');
+  await link('Herbarium');
+  await page.locator('.specimen[href$="/poppy"]').click();
+  await press('View book');
+  assert.match(await text('dialog'),/Test story/);
+  await page.close();
+  console.log('Passed garden growth, discoveries, cabinet, journal covers and endpapers',width);
+}
+
+
 try {
+  await livingGarden(390, 844);
+  await livingGarden(1280, 900);
   await stopwatch(390, 844);
   await stopwatch(1280, 900);
   await flowerCalendar(390, 844);
