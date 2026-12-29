@@ -3,7 +3,7 @@ import {art, landscape} from './landscape.js?v=7';
 import {dayButton, monthView} from './activity.js?v=7';
 import {STAGES, TIMED_TYPES, TYPES, activeLogs, calendar, current, dayKey, monthCalendar, progress, sessionDay, totals} from './model.js?v=7';
 import {icon, divider} from './icons.js?v=4';
-import {thesaurus, bindThesaurus} from './thesaurus.js?v=8';
+import {thesaurus, bindThesaurus} from './thesaurus.js?v=10';
 import {escape, num, words, minutes, percent} from './format.js';
 
 export const action = (key, label, symbol, size = 18) =>

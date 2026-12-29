@@ -4,13 +4,15 @@ import {readFile} from 'node:fs/promises';
 import {families} from '../writer-words.js';
 import {guide} from '../word-guide.js';
 import {lookup, normalize} from '../lexicon.js';
+import {phraseGroups, phraseHints, phraseKeys} from '../phrases.js';
 
 const json = async file => JSON.parse(await readFile(file, 'utf8'));
 const requests = [];
 let unavailable;
 globalThis.fetch = async url => {
   requests.push(url);
-  return {ok: url !== unavailable, json: () => json(url)};
+  const path = url.split('?')[0];
+  return {ok: path !== unavailable, json: () => json(path)};
 };
 
 test('all new dictionary entries have attributed, typed alternatives and searchable roots', async () => {
@@ -28,7 +30,7 @@ test('all new dictionary entries have attributed, typed alternatives and searcha
     }
   }
   for (const [word,[pos]] of Object.entries(guide)) add(word,pos);
-  let links = 0;
+  let links = 0, similar = 0;
   const endpoints = [];
   for (const letter of 'abcdefghijklmnopqrstuvwxyz') {
     const original = await json('assets/words/'+letter+'.json');
@@ -48,6 +50,15 @@ test('all new dictionary entries have attributed, typed alternatives and searcha
         for (const other of same) endpoints.push([other,pos]);
       }
     }
+    for (const [word, entries] of Object.entries(extra.near)) {
+      assert.equal(word[0],letter);
+      for (const [pos, meaning, same] of entries) {
+        assert.ok(meaning && same.length && !same.includes(word),word);
+        assert.equal(new Set(same).size,same.length,word);
+        similar += same.length;
+        endpoints.push([word,pos], ...same.map(other => [other,pos]));
+      }
+    }
     for (const [form, roots] of Object.entries(extra.forms)) {
       assert.equal(form[0],letter);
       for (const [root] of roots) assert.notEqual(root,form);
@@ -55,7 +66,7 @@ test('all new dictionary entries have attributed, typed alternatives and searcha
     }
   }
   for (const [term,pos] of [...forms,...endpoints]) assert.ok(index.get(term)?.has(pos),term+' '+pos);
-  assert.ok(index.size >= 136000 && links >= 120000 && forms.length >= 100000);
+  assert.ok(index.size >= 145000 && links >= 133000 && forms.length >= 109000 && similar >= 4500);
 });
 
 test('editorial groups distinguish meanings, including directional choices', async () => {
@@ -99,7 +110,7 @@ test('phrases, spelling suggestions, punctuation and privacy', async () => {
   const before = requests.length;
   assert.ok(!(await lookup('../secret')).term);
   assert.equal(requests.length,before);
-  assert.ok(requests.every(url=>/^\.\/assets\/(?:words\/[a-z]|wiktionary\/(?:[a-z]|verbs))\.json$/.test(url)));
+  assert.ok(requests.every(url=>/^\.\/assets\/(?:words\/[a-z]\.json|wiktionary\/(?:[a-z]|verbs)\.json\?v=10)$/.test(url)));
 });
 
 test('a failed supplementary request allows the original source and a retry', async () => {
@@ -108,4 +119,66 @@ test('a failed supplementary request allows the original source and a retry', as
   assert.ok(result.partial && result.senses.some(s=>s.kind==='wordnet'));
   unavailable = undefined;
   assert.equal((await lookup('zeal')).partial,false);
+});
+
+test('phrasebook covers its listed examples and keeps meanings separate', async () => {
+  const {verbs} = await json('assets/wiktionary/verbs.json');
+  assert.ok(Object.keys(verbs).length >= 12000);
+  const keys = new Set(phraseKeys(verbs));
+  const examples = new Set();
+  for (const key of keys) {
+    assert.equal(normalize(key),key);
+    const groups = phraseGroups(key,verbs);
+    assert.ok(groups.length,key);
+    for (const group of groups) {
+      assert.ok(group.same.length >= 2 && !group.same.includes(key), key);
+      assert.ok(group.same.every(w=>group.notes[w] && normalize(w) === w), key);
+      assert.match(group.example,/\[[^\]]+\]/,key);
+      examples.add(group.example);
+    }
+  }
+  assert.ok(examples.size >= 132 && keys.size >= 1000);
+  assert.deepEqual(phraseHints('walked','walk'), ['walked slowly','walked quickly','walked quietly']);
+  const both = (await lookup('a little bit')).senses.filter(s=>s.kind==='phrase');
+  assert.deepEqual(both.map(s=>s.pos),['n','r']);
+  assert.ok(!both[0].same.includes('slightly'));
+});
+
+test('phrase lookups match verb form, intensity and word order, with spelling hints', async () => {
+  for (const [q, choice] of [
+    ['say quietly','whisper'], ['said quietly','whispered'], ['says softly','whispers'],
+    ['quietly said','whispered'], ['saying quietly','whispering'], ['spoken softly','murmured'],
+    ['walked slowly','trudged'], ['looked for','tracked down'], ['to walk quickly','stride'],
+    ['made a decision','chose'], ['took place','happened'], ['really tired','exhausted'],
+    ['very angry','seething'], ['very slowly','gradually'], ['the smell of rain','petrichor']
+  ]) {
+    const s = (await lookup(q)).senses[0];
+    assert.equal(s.kind,'phrase',q);
+    assert.ok(s.same.includes(choice) && s.notes[choice],q);
+  }
+  assert.ok((await lookup('said quielty')).suggestions.includes('said quietly'));
+  assert.ok((await lookup('very tir')).suggestions.includes('very tired'));
+  assert.ok(!(await lookup('made a decision')).senses.some(s=>s.same.includes('chose up')));
+});
+
+test('dictionary verbs use attested endings outside the writer groups', async () => {
+  for (const [word, choice] of [
+    ['scurried','scampered'],['clung','stuck'],['guided','led'],['spoken','uttered'],
+    ['learnt','discovered'],['travelling','journeying'],['recognised','noticed'],
+    ['knelt','genuflected'],['danced','twirled']
+  ]) {
+    const {senses} = await lookup(word);
+    assert.ok(senses.some(s=>s.shape && s.same.includes(choice)),word);
+    assert.ok(!senses.some(s=>s.same.includes('sticked') || s.same.includes('leaded')),word);
+  }
+  assert.equal((await lookup('had')).term,'have');
+  assert.ok((await lookup('scurried')).senses.some(s=>s.kind==='wordnet' && s.shape==='past'));
+});
+
+test('additional near matches remain distinct from direct synonyms', async () => {
+  const {senses} = await lookup('big');
+  assert.ok(senses.some(s=>s.kind==='similar' && s.same.includes('gargantuan') && !s.same.includes('crucial')));
+  for (const [word, unrelated] of [['happy','freak'],['quiet','frosty']]) {
+    assert.ok(!(await lookup(word)).senses.some(s=>s.same.includes(unrelated)),word);
+  }
 });

@@ -30,10 +30,14 @@ Changes
 LilQuill selected English entries, filtered senses and register labels,
 shortened and normalised glosses, checked parts of speech, removed
 duplicates, added reciprocal lookups for missing entries and indexed
-inflections. Data was reorganised by initial with a separate verb table.
+inflections. Explicit synonym references with a definition were retained.
+Mutual thesaurus references were filtered by part of speech, sense
+labels and overlap in WordNet, and kept apart from direct synonyms.
+LilQuill corrected selected verb forms and omitted ambiguous endings.
+Data was reorganised by initial with a separate verb table.
 The build script is tools/wiktionary.py.
 
 This notice covers the JSON files in assets/wiktionary/. The separate
 WordNet files retain Princeton University's original licence in
-assets/words/LICENSE.txt. The writer's guides and editorial groups are
+assets/words/LICENSE.txt. The phrasebook, writer's guides and editorial groups are
 original LilQuill content.

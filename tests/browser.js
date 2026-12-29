@@ -421,6 +421,16 @@ async function writersTools(width, height) {
     await input.press('Enter');
   }
   await capture(page, 'thesaurus');
+  await page.locator('.phrase-samples [data-lookup="said quietly"]').click();
+  await page.locator('.entries [data-copy=whispered]').waitFor();
+  assert.equal(await text('.sense .example strong'),'whispered');
+  assert.match(await text('.sense'), /under the breath/);
+  await capture(page,'phrase');
+  await page.locator('.entries [data-lookup=whispered]').click();
+  await page.locator('.entries [data-return]').click();
+  assert.equal(await input.inputValue(),'said quietly');
+  assert.ok(await page.locator('.entries [data-lookup=whispered]').evaluate(el => el === document.activeElement));
+  await input.fill('');
   await page.locator('[data-lookup=quiet]').click();
   await page.locator('[data-save=hushed]').first().waitFor();
   await capture(page, 'synonyms');
@@ -438,6 +448,8 @@ async function writersTools(width, height) {
   await page.locator('.entries [data-lookup=tranquil]').first().click();
   await page.getByRole('heading',{name:'tranquil', exact:true}).waitFor();
   assert.match(await text('.entries'), /placid/);
+  await page.locator('[data-return]').click();
+  assert.ok(await page.locator('.entries details[open]').isVisible());
   await search('  HAPPY!  ');
   await page.getByRole('heading',{name:'happy', exact:true}).waitFor();
   assert.match(await text('.entries'), /joyful/);
@@ -471,6 +483,10 @@ async function writersTools(width, height) {
   assert.equal(await page.locator('.entries [data-copy=exhausted]').count(),0);
   assert.ok(await picker.evaluate(el => el === document.activeElement));
   await capture(page,'meaning');
+  await page.locator('.entries [data-lookup=overused]').first().click();
+  await page.locator('[data-return]').click();
+  assert.equal(await picker.locator('option:checked').innerText(),'Adjective · Repeated too often');
+  assert.equal(await page.locator('.sense').count(),1);
   await picker.selectOption('');
   await search('wistful');
   await page.getByRole('heading',{name:'wistful',exact:true}).waitFor();
@@ -484,6 +500,25 @@ async function writersTools(width, height) {
   await page.getByRole('heading',{name:'said',exact:true}).waitFor();
   assert.match(await text('.entries'),/barely audible/);
   await capture(page,'dialogue');
+  await page.locator('.entries [data-lookup="said angrily"]').click();
+  await page.locator('.entries [data-copy=snapped]').first().click();
+  assert.equal(await page.evaluate(() => navigator.clipboard.readText()), 'snapped');
+  await search('scurried');
+  await page.locator('.entries [data-copy=scampered]').first().waitFor();
+  assert.equal(await page.locator('[data-return]').count(),0);
+  await search('very tired');
+  await page.locator('.entries [data-save="worn out"]').click();
+  assert.deepEqual((await read(page)).savedWords,['worn out','hushed']);
+  await page.locator('.shelf [data-save="worn out"]').click();
+  await search('said quielty');
+  await page.locator('.entries [data-lookup="said quietly"]').click();
+  await page.locator('.entries [data-copy=whispered]').waitFor();
+  await search('sitting quietly');
+  await page.locator('.entries [data-lookup=quietly]').click();
+  await page.getByRole('heading',{name:'quietly', exact:true}).waitFor();
+  await search('walked slowly');
+  await page.locator('.entries [data-copy=trudged]').first().waitFor();
+  await capture(page, 'slowly');
   await search('walked');
   await page.getByRole('heading',{name:'walk',exact:true}).waitFor();
   assert.match(await text('.entries'),/trudged/);
@@ -495,6 +530,9 @@ async function writersTools(width, height) {
   assert.ok(await page.locator('.shelf [data-lookup=walked]').isVisible());
   if (width < 600) {
     await page.setViewportSize({width:320,height:640});
+    await search('extremely important');
+    await page.locator('.entries [data-copy=crucial]').waitFor();
+    await layout(page);
     await search('uncharacteristically');
     await page.locator('.entries h2').first().waitFor();
     await layout(page);
@@ -506,8 +544,8 @@ async function writersTools(width, height) {
   }
   await search('hapy');
   await page.locator('.entries [data-lookup=happy]').waitFor();
-  assert.ok(requests.some(req => req.endsWith('/wiktionary/verbs.json')));
-  assert.ok(requests.filter(req=>req.includes('/wiktionary/')).every(req=>/\/wiktionary\/(?:[a-z]|verbs)\.json$/.test(req)));
+  assert.ok(requests.some(req => req.endsWith('/wiktionary/verbs.json?v=10')));
+  assert.ok(requests.filter(req=>req.includes('/wiktionary/')).every(req=>/\/wiktionary\/(?:[a-z]|verbs)\.json\?v=10$/.test(req)));
   // Out-of-order loads must not replace a newer search.
   await page.route('**/words/z.json', async route => {
     await new Promise(resolve => setTimeout(resolve, 450));

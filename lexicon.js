@@ -1,7 +1,8 @@
-import {families} from './writer-words.js?v=8';
+import {families} from './writer-words.js?v=10';
 import {guide} from './word-guide.js?v=8';
+import {phraseKey, phraseKeys, phraseGroups, needsVerbs, phraseHints} from './phrases.js?v=10';
 
-export const parts = {n:'Noun', a:'Adjective', v:'Verb', r:'Adverb'};
+export const parts = {n:'Noun', a:'Adjective', v:'Verb', r:'Adverb', p:'Phrase'};
 const sections = new Map();
 const own = (object, key) => object && Object.hasOwn(object, key) ? object[key] : undefined;
 
@@ -14,7 +15,7 @@ export function normalize(query) {
 // Only ever request a static initial or the shared tense table. Store pending
 // loads as well so that typing several letters shares a single request.
 function load(folder, key) {
-  const url = `./assets/${folder}/${key}.json`;
+  const url = `./assets/${folder}/${key}.json` + (folder === 'wiktionary' ? '?v=10' : '');
   if (sections.has(url)) return sections.get(url);
   const request = fetch(url).then(response => {
     if (!response.ok) throw Error('Dictionary unavailable');
@@ -43,9 +44,10 @@ function closeMatch(a, b) {
     (a[i] === b[i+1] && a[i+1] === b[i] && a.slice(i + 2) === b.slice(i + 2));
 }
 
-function suggestions(word, data) {
+function suggestions(word, data, verbs) {
   const matches = [], prefixes = [];
-  const terms = new Set([...families.keys(), ...Object.keys(guide),
+  const terms = new Set([...(word.includes(' ') ? phraseKeys(verbs) : []),
+    ...families.keys(), ...Object.keys(guide),
     ...Object.keys(data.primary?.words ?? {}), ...Object.keys(data.extra?.words ?? {})]);
   for (const candidate of terms) {
     if (word.length >= 3 && closeMatch(candidate, word)) matches.push(candidate);
@@ -58,30 +60,56 @@ function suggestions(word, data) {
 const exists = (key, data) => families.has(key) || own(guide,key)
   || own(data.primary?.words,key) || own(data.extra?.words,key);
 
+// Some entries index both regional forms but give only one as the default.
+// Only consider these spellings after the lookup has identified a verb root.
+function verbForm(verbs, root, key) {
+  const table = own(verbs,root);
+  const exact = ['past','pp','ing','s'].find(tag => table?.[tag] === key);
+  if (exact) return exact;
+  if (root.endsWith('ise') && key.startsWith(root.slice(0,-1))) {
+    const alternate = own(verbs,root.slice(0,-2)+'ze');
+    const variant = key.replace(/is(ed|ing|es)$/, 'iz$1');
+    return ['past','ing','s'].find(tag => alternate?.[tag] === variant);
+  }
+  if (table?.past && key.endsWith('ed')) return 'past';
+  if (table?.ing && key.endsWith('ing')) return 'ing';
+  if (table?.past && /^(learnt|dreamt|leapt|spelt|burnt|spilt|smelt|knelt|leant|spoilt)$/.test(key)) return 'past';
+}
+
 function meanings(term, data, allowed, verbs, shape) {
   const use = part => !allowed || allowed.has(part);
   const senses = [];
   const add = (pos, meaning, same, kind, related = [], opposite = [], notes) => {
-    if (use(pos)) senses.push({term, pos, meaning, same, kind, related, opposite, notes});
+    if (!use(pos)) return;
+    const group = {term, pos, meaning, same, kind, related, opposite, notes};
+    // Keep the guide as written and preserve unfitted dictionary choices
+    // under an explicit base-form heading. Never invent a verb ending.
+    if (shape && pos === 'v' && kind !== 'guide' && same.length) {
+      const matched = [], base = [];
+      const hints = own(guide,term);
+      group.notes = {};
+      for (const w of same) {
+        const form = own(verbs,w)?.[shape];
+        if (!form) base.push(w);
+        else {
+          matched.push(form);
+          const note = hints?.[0] === 'v' && own(hints[2],w);
+          if (note) group.notes[form] = note;
+        }
+      }
+      if (matched.length) {
+        if (kind === 'near') group.kind = 'inflected';
+        group.shape = shape;
+        group.same = matched;
+        group.base = base;
+      }
+    }
+    senses.push(group);
   };
   for (const [pos, meaning, members, primary] of families.get(term) ?? []) {
     if (!use(pos)) continue;
-    // Match the verb form only where the source actually attests it.
-    const matched = shape && pos === 'v' ? members.map(w => own(verbs,w)?.[shape]).filter(Boolean) : [];
-    const inflected = matched.length >= 2;
-    add(pos, meaning, inflected ? matched : members, inflected ? 'inflected' : 'near');
-    const group = senses.at(-1);
-    group.primary = primary;
-    if (inflected) {
-      group.shape = shape;
-      const notes = own(guide,term);
-      if (notes?.[0] === 'v') {
-        group.notes = Object.fromEntries(members.flatMap(w => {
-          const note = own(notes[2],w);
-          return note && own(verbs,w)?.[shape] ? [[verbs[w][shape],note]] : [];
-        }));
-      }
-    }
+    add(pos, meaning, members, 'near');
+    senses.at(-1).primary = primary;
   }
   const featured = own(guide,term);
   if (featured) {
@@ -96,17 +124,22 @@ function meanings(term, data, allowed, verbs, shape) {
   for (const [pos, meaning, same] of own(data.extra?.words,term) ?? []) {
     add(pos, meaning, same, 'wiktionary');
   }
+  for (const [pos, meaning, same] of own(data.extra?.near,term) ?? []) {
+    add(pos, meaning, same, 'similar');
+  }
   return senses;
 }
 
 function rank(s, exact) {
   // Put common editorial senses first. A rich supplemental sense should
   // also be visible when WordNet provides only a related word or opposite.
+  if (s.kind === 'phrase') return -1;
   if (s.kind === 'inflected') return s.primary ? 0 : 1;
   const offset = exact && s.term !== exact ? 10 : 0;
   if (s.kind === 'near') return offset + (s.primary ? 0 : 2);
   if (s.kind === 'guide') return offset + 1;
   if (s.kind === 'wiktionary') return offset + (s.same.length >= 3 ? 5 : 8);
+  if (s.kind === 'similar') return offset + 8.5;
   if (s.same.length) return offset + 4;
   return offset + (s.related.length ? 6 : 9);
 }
@@ -120,11 +153,20 @@ export async function lookup(query) {
     key = word.slice(3);
     data = await section(key[0]);
   }
-  if (!exists(key,data) && /[ -]/.test(key)) {
-    const alternate = key.includes('-') ? key.replaceAll('-', ' ') : key.replaceAll(' ', '-');
+  const phrase = phraseKey(key);
+  let partial = data.partial;
+  let verbs;
+  if (needsVerbs(phrase)) {
+    verbs = (await load('wiktionary','verbs'))?.verbs;
+    partial ||= !verbs;
+  }
+  const patterns = phraseGroups(phrase, verbs);
+  if (patterns.length) key = phrase;
+  else if (!exists(key,data) && /[ -]/.test(key)) {
+    const alternate = key.includes('-') ? phrase : key.replaceAll(' ', '-');
     if (exists(alternate, data)) key = alternate;
   }
-  const exact = exists(key,data) ? key : null;
+  const exact = patterns.length || exists(key,data) ? key : null;
   const forms = new Map();
   for (const [root, pos] of own(data.extra?.forms,key) ?? []) {
     if (!forms.has(root)) forms.set(root, new Set());
@@ -140,16 +182,19 @@ export async function lookup(query) {
       if (!exact || root === 'be') forms.set(root,root === 'be' ? new Set(['v']) : null);
     }
   }
-  const senses = exact ? meanings(key,data) : [];
+  const senses = exact ? [...patterns, ...meanings(key,data)] : [];
   const bases = [];
-  let partial = data.partial;
+  let verbRoot;
   for (const [root, allowed] of forms) {
     if (root === key) continue;
     const other = root[0] === key[0] ? data : await section(root[0]);
     partial ||= other.partial;
-    const verbs = allowed?.has('v') && families.has(root) ?
-      (await load('wiktionary','verbs'))?.verbs : null;
-    const shape = ['past','pp','ing','s'].find(tag => own(verbs,root)?.[tag] === key);
+    if (allowed?.has('v')) {
+      verbs ??= (await load('wiktionary','verbs'))?.verbs;
+      partial ||= !verbs;
+    }
+    const shape = allowed?.has('v') && verbForm(verbs,root,key);
+    if (shape) verbRoot ??= root;
     const additions = meanings(root,other,allowed,verbs,shape);
     if (additions.length) {
       bases.push(root);
@@ -161,7 +206,10 @@ export async function lookup(query) {
   }
   if (!senses.length) {
     if (!data.primary && !data.extra) throw Error('Dictionary unavailable');
-    return {word, partial, suggestions:suggestions(word,data)};
+    if (phrase.includes(' ') && !verbs && !needsVerbs(phrase)) {
+      verbs = (await load('wiktionary','verbs'))?.verbs;
+    }
+    return {word, partial, suggestions:suggestions(phrase,data,verbs)};
   }
   const term = exact || bases[0];
   const seen = new Set();
@@ -172,8 +220,9 @@ export async function lookup(query) {
     s.same = clean(s.same);
     s.related = clean(s.related);
     s.opposite = clean(s.opposite);
-    if (!s.same.length && !s.related.length && !s.opposite.length) continue;
-    const id = JSON.stringify([s.pos,s.term,s.meaning.toLowerCase(),s.same,s.related,s.opposite]);
+    s.base = clean(s.base ?? []);
+    if (!s.same.length && !s.base.length && !s.related.length && !s.opposite.length) continue;
+    const id = JSON.stringify([s.pos,s.term,s.meaning.toLowerCase(),s.same,s.base,s.related,s.opposite]);
     if (seen.has(id)) continue;
     seen.add(id);
     ordered.push(s);
@@ -182,5 +231,5 @@ export async function lookup(query) {
   // Keep the tone notes among the first visible groups for common searches.
   const guideIndex = ordered.findIndex(s => s.kind === 'guide' && s.term === term);
   if (guideIndex > 2) ordered.splice(2,0,...ordered.splice(guideIndex,1));
-  return {word, term, partial, senses:ordered, bases:bases.filter(w=>w!==term)};
+  return {word, term, partial, senses:ordered, bases:bases.filter(w=>w!==term), hints:phraseHints(key,verbRoot)};
 }

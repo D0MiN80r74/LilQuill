@@ -221,7 +221,7 @@ v|Look for something|search,seek,look for,hunt for
 v|Come across something|find,discover,locate,uncover,come upon
 v|Get control of a situation|manage,handle,run,direct,oversee
 v|Stop trying|give up,quit,abandon,stop,throw in the towel
-v|Make a decision|decide,choose,determine,resolve,make up one's mind
+v|Make a decision|decide,choose,determine,resolve,make a decision,make up one's mind
 n|The boundary of a river|bank,riverbank,shore,water's edge
 n|A danger or difficulty|problem,difficulty,trouble,obstacle,challenge
 n|Possibility of harm|danger,peril,risk,hazard,threat
@@ -359,6 +359,38 @@ v|Get larger|grow,expand,increase,enlarge,swell
 v|Take a short rest|rest,relax,pause,take a break
 v|Fall asleep|doze off,fall asleep,drift off,nod off
 v|Be asleep|sleep,slumber,doze,nap
+v*|Move to music|dance,sway,twirl,spin,waltz,skip
+v*|Move lightly like a flame|dance,flicker,flutter,leap,play
+v|Move gently from side to side|sway,rock,swing
+v*|Lower oneself to the knees|kneel,kneel down,get down on one's knees,genuflect
+v*|Pull away instinctively|flinch,recoil,wince,shrink back,draw back
+v*|Pause in uncertainty|hesitate,waver,falter,hang back,pause
+v*|Speak in broken bursts|stammer,stutter,falter,stumble
+v*|Speak with an edge of anger|snarl,growl,snap,hiss
+v*|Make a low sound of pain or dismay|groan,moan,whimper
+v*|Show colour in the face|blush,flush,redden,turn red
+v|Feel a persistent longing|ache,yearn,long,pine
+v*|Feel a physical ache|ache,hurt,throb,smart
+v*|Give off heat or flame|burn,blaze,smoulder,smolder,flame
+v*|Burn more brightly|flare,blaze up,flame up,flare up
+v*|Pass in a broad movement|sweep,glide,surge,sail
+v*|Move in drops|drip,trickle,dribble,drop
+v*|Spill over an edge|spill,overflow,slosh,splash,pour
+v*|Move a hand across a surface|rub,stroke,polish,scrub,buff
+v*|Pay attention to a sound|listen,listen out,prick up one's ears,lend an ear
+v*|Eat or drink a little|taste,sample,try,sip,nibble
+v*|Make a sudden movement|jerk,twitch,jolt,lurch
+v*|Move through the air|fly,soar,glide,flit,swoop
+v*|Make a quiet continuous sound|hum,buzz,drone,murmur
+v*|Close with force|slam,bang,slam shut,bang shut
+v|Hold still for an instant|freeze,stop short,stand still
+v|Give a quick flash of light|glint,flash,sparkle
+n*|The sky above|sky,heavens,firmament,vault of heaven
+n*|A faint sound|whisper,murmur,rustle,susurration
+n|A short silence in conversation|pause,lull,break
+n*|An outline against the light|silhouette,outline,profile,shadow
+n|A fleeting instant|moment,instant,heartbeat,split second
+n*|A sudden sharp sound|crack,snap,report,pop
 n|A shade of colour|colour,color,hue,tint,shade,tone
 n*|The sound of a voice|voice,tone,timbre,inflection
 n*|A sound in the surroundings|sound,noise,note,tone
