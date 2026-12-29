@@ -1,0 +1,39 @@
+LilQuill English dictionary supplement
+
+Based on entries by English Wiktionary contributors.
+https://en.wiktionary.org/
+Each article lists its contributors under View history. For example
+https://en.wiktionary.org/w/index.php?title=quiet&action=history
+
+Source edition
+English Wiktionary dump dated 1 October 2026, extracted on 30 October
+2026 by Wiktextract and distributed by Kaikki.org.
+https://kaikki.org/dictionary/English/
+https://kaikki.org/dictionary/English/kaikki.org-dictionary-English.jsonl.gz
+https://github.com/tatuylonen/wiktextract
+Tatu Ylonen, Wiktextract: Wiktionary as Machine-Readable Structured Data,
+LREC 2022, pages 1317-1325.
+
+Licence
+English Wiktionary text and this adapted supplement are available under
+the Creative Commons Attribution-ShareAlike 4.0 International licence.
+https://creativecommons.org/licenses/by-sa/4.0/
+https://creativecommons.org/licenses/by-sa/4.0/legalcode
+
+You may copy, redistribute and adapt this data, including commercially.
+Credit the contributors, link the licence, retain notices and indicate
+changes. If you distribute an adaptation, use the same or a compatible
+licence. No endorsement by the authors or providers is implied. No
+warranties are given.
+
+Changes
+LilQuill selected English entries, filtered senses and register labels,
+shortened and normalised glosses, checked parts of speech, removed
+duplicates, added reciprocal lookups for missing entries and indexed
+inflections. Data was reorganised by initial with a separate verb table.
+The build script is tools/wiktionary.py.
+
+This notice covers the JSON files in assets/wiktionary/. The separate
+WordNet files retain Princeton University's original licence in
+assets/words/LICENSE.txt. The writer's guides and editorial groups are
+original LilQuill content.

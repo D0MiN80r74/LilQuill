@@ -25,6 +25,66 @@ export const guide = {
     glimmer: 'faint and unsteady', glint: 'a sharp reflection', glow: 'soft and steady',
     glare: 'uncomfortably bright', shimmer: 'trembling on a surface', flash: 'brief and bright'
   }],
+  whisper: ['v', 'What the listener hears', {
+    murmur: 'soft, with a little voice', mutter: 'low and hard to make out', breathe: 'almost without sound',
+    hiss: 'a sharp escape of air', confide: 'sharing something private'
+  }],
+  nod: ['v', 'What the gesture conveys', {
+    'dip your head': 'a small downward movement', 'incline your head': 'a measured, formal greeting',
+    acknowledge: 'signal that you noticed', assent: 'express agreement', 'nod off': 'begin to fall asleep'
+  }],
+  laugh: ['v', 'How the laughter escapes', {
+    chuckle: 'low and warm', giggle: 'in short, high bursts', snicker: 'quietly, at someone’s expense',
+    guffaw: 'suddenly and loudly', 'crack up': 'lose control, informal'
+  }],
+  sigh: ['v', 'The breath behind the feeling', {
+    exhale: 'let the breath out', 'breathe out': 'plain and physical',
+    groan: 'discomfort or frustration', 'let out a breath': 'tension giving way'
+  }],
+  breathe: ['v', 'Rhythm of the breath', {
+    inhale: 'draw air in', exhale: 'let air out', pant: 'quickly after exertion',
+    gasp: 'one sudden intake', wheeze: 'with a whistling sound'
+  }],
+  stare: ['v', 'Holding a look', {
+    gaze: 'steadily, often with affection', glare: 'with open hostility', gawk: 'with conspicuous surprise',
+    gape: 'open-mouthed', study: 'with close attention'
+  }],
+  touch: ['v', 'How contact feels', {
+    graze: 'barely make contact', brush: 'pass lightly across', stroke: 'a gentle sliding movement',
+    tap: 'briefly, often for attention', press: 'apply steady force'
+  }],
+  rain: ['v', 'Weather on the page', {
+    drizzle: 'fine, close drops', sprinkle: 'a few scattered drops', shower: 'a brief spell',
+    pour: 'heavy and continuous', lash: 'driven hard by wind'
+  }],
+  tired: ['a', 'Where the weariness shows', {
+    drowsy: 'ready to fall asleep', weary: 'worn down over time', drained: 'emotionally depleted',
+    exhausted: 'no energy left', jaded: 'losing interest through repetition'
+  }],
+  voice: ['n', 'The sound of speech', {
+    tone: 'the feeling carried by the voice', pitch: 'how high or low it sounds', timbre: 'its distinctive quality',
+    cadence: 'the rise and fall of speech', inflection: 'a change in pitch or stress'
+  }],
+  pain: ['n', 'What the hurt feels like', {
+    ache: 'dull and persistent', sting: 'sharp and burning', pang: 'a sudden stab, often emotional',
+    throb: 'beating in pulses', agony: 'overwhelming pain'
+  }],
+  smell: ['n', 'What lingers in the air', {
+    scent: 'distinctive and often pleasant', aroma: 'rich, often food or drink', fragrance: 'sweet or floral',
+    whiff: 'faint and brief', stench: 'strong and unpleasant'
+  }],
+  slowly: ['r', 'What sets the pace', {
+    gradually: 'a change in small stages', leisurely: 'with time to spare', cautiously: 'held back by risk',
+    reluctantly: 'held back by doubt', sluggishly: 'with little energy'
+  }],
+  quickly: ['r', 'Why the pace matters', {
+    swiftly: 'with speed and ease', abruptly: 'with little warning', hastily: 'with too little care',
+    promptly: 'without delay', briskly: 'with purpose'
+  }],
+  suddenly: ['r', 'How the moment arrives', {
+    abruptly: 'a sharp interruption', unexpectedly: 'a surprise', instantly: 'no time passes',
+    'all at once': 'a rush of events', 'out of nowhere': 'with no apparent cause'
+  }],
   sad: ['a', 'Different kinds of sadness', {
     wistful: 'tinged with longing', melancholy: 'quiet and lingering', downcast: 'visibly low',
     forlorn: 'lonely and abandoned', heartbroken: 'deeply hurt', desolate: 'utterly alone'

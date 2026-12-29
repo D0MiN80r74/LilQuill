@@ -619,6 +619,19 @@ fieldset input:focus-visible + span { outline: 2px solid var(--green); outline-o
 .suggestions, .related { display: flex; align-items: center; flex-wrap: wrap; gap: 0 16px; margin-top: 8px; color: var(--muted); font-size: .92rem }
 .jump { text-decoration: underline; text-underline-offset: 4px; color: var(--green); font-weight: 550 }
 .entries > p { margin-top: 12px }
+.entries .root-note { font-size: .91rem; margin-top: 2px }
+.entries .meaning {
+  font-size: .93rem; color: var(--green); font-weight: 550; width: 100%;
+  border: 0; border-bottom: 1px solid var(--line); border-radius: 0;
+  background-color: var(--paper); padding: 9px 0 11px; margin: 6px 0 0;
+  min-height: 44px; cursor: pointer; text-overflow: ellipsis;
+}
+.entries .meaning option { background-color: var(--paper); color: var(--ink) }
+.entries .related { margin-top: 0 }
+.sense .choices { margin-top: 4px }
+.sense h4 + .choices { margin-top: 0 }
+.entries details > summary { list-style-position: inside }
+.entries details[open] > summary { border-bottom: 1px solid var(--line) }
 @media (hover:hover) {
   .choice .word:hover span, .discover button:hover span { text-decoration: underline; text-underline-offset: 4px }
 }

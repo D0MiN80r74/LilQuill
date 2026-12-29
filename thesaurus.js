@@ -1,73 +1,10 @@
 import {icon} from './icons.js?v=4';
 import {escape} from './format.js';
-import {guide} from './word-guide.js';
+import {guide} from './word-guide.js?v=8';
+import {lookup, normalize, parts} from './lexicon.js?v=8';
 
-const parts = {n: 'Noun', a: 'Adjective', v: 'Verb', r: 'Adverb'};
-const sections = new Map();
 let lastSearch;
 let recent = [];
-
-export function normalize(query) {
-  return query.trim().toLowerCase().normalize('NFD').replace(/\p{M}/gu, '')
-    .replace(/[’‘]/g, "'").replace(/[–—]/g, '-').replace(/\s+/g, ' ')
-    .replace(/^[“"']+|[”"'.?!,;:]+$/g, '');
-}
-
-async function section(letter) {
-  if (sections.has(letter)) return sections.get(letter);
-  // Requests contain a letter only. The query and saved list stay in the browser.
-  const response = await fetch(`./assets/words/${letter}.json`);
-  if (!response.ok) throw Error('Dictionary unavailable');
-  const data = await response.json();
-  if (sections.size >= 4) sections.delete(sections.keys().next().value);
-  sections.set(letter, data);
-  return data;
-}
-
-function roots(word) {
-  const candidates = [];
-  const endings = [
-    [/ies$/, 'y'], [/ied$/, 'y'], [/s$/, ''], [/es$/, ''],
-    [/ing$|ed$/, ''], [/ing$|ed$/, 'e'], [/(.)\1(?:ing|ed)$/, '$1'],
-    [/er$|est$/, ''], [/er$|est$/, 'e']
-  ];
-  for (const [ending, replacement] of endings) {
-    const root = word.replace(ending, replacement);
-    if (root !== word && root.length > 1) candidates.push(root);
-  }
-  return candidates;
-}
-
-// One missing, extra or changed letter, or a transposed pair.
-function closeMatch(a, b) {
-  if (Math.abs(a.length - b.length) > 1) return false;
-  let i = 0;
-  while (i < a.length && a[i] === b[i]) i++;
-  if (a.length !== b.length) return a.slice(i + Number(a.length > b.length)) === b.slice(i + Number(b.length > a.length));
-  return a.slice(i + 1) === b.slice(i + 1) ||
-    (a[i] === b[i+1] && a[i+1] === b[i] && a.slice(i + 2) === b.slice(i + 2));
-}
-
-export async function lookup(query) {
-  const word = normalize(query);
-  if (!/^[a-z][a-z '-]{0,49}$/.test(word)) return {word, suggestions: []};
-  const data = await section(word[0]);
-  const exact = Object.hasOwn(data.words, word) || Object.hasOwn(guide, word);
-  const irregular = Object.hasOwn(data.forms, word) ? data.forms[word] : [];
-  const base = irregular[0] ?? roots(word).find(w => Object.hasOwn(data.words, w));
-  const term = exact ? word : base;
-  if (term) {
-    const entry = term[0] === word[0] ? data : await section(term[0]);
-    return {word, term, senses: entry.words[term] ?? [], base: exact ? base : null};
-  }
-  const matches = [], prefixes = [];
-  for (const candidate of Object.keys(data.words)) {
-    if (word.length >= 3 && closeMatch(candidate, word)) matches.push(candidate);
-    if (candidate.startsWith(word)) prefixes.push(candidate);
-  }
-  prefixes.sort((a, b) => a.length - b.length);
-  return {word, suggestions: [...new Set([...matches, ...prefixes])].slice(0, 6)};
-}
 
 const jump = word => `<button type="button" class="jump" data-lookup="${escape(word)}">${escape(word)}</button>`;
 
@@ -95,7 +32,7 @@ function shelf(saved) {
       `<ul>${saved.map(w => choice(w, saved)).join('')}</ul>` :
       `<img src="./assets/notebook.webp" alt=""><p>Use the bookmark beside a word to keep it here for later.</p>`}
     ${recent.length ? `<h3>Recent searches</h3><div class="suggestions">${recent.map(jump).join('')}</div>` : ''}
-    <small>English · <a href="./assets/words/LICENSE.txt" target="_blank" rel="noopener">WordNet 3.1</a></small>
+    <small>English · <a href="./assets/words/LICENSE.txt" target="_blank" rel="noopener">WordNet 3.1</a> · <a href="./assets/wiktionary/LICENSE.txt" target="_blank" rel="noopener">Wiktionary</a></small>
   </section>`;
 }
 
@@ -105,39 +42,49 @@ function start() {
     <small>${guide[word][1]}</small>${icon('arrow', 17)}</button></li>`).join('')}</ul></div>`;
 }
 
-function results(entry, saved, filter = '') {
+function results(entry, saved, filter = '', selected = '') {
   if (!entry) return start();
-  const {word, term, senses, base, suggestions} = entry;
-  if (!term) return `<h2>No match for “${escape(word)}”</h2>
+  const {word, term, senses, bases, suggestions} = entry;
+  const warning = entry.partial ? '<p role="status">Some dictionary entries couldn’t load. Search again to retry.</p>' : '';
+  if (!term) return `${warning}<h2>No match for “${escape(word)}”</h2>
     ${suggestions.length ? `<p>Did you mean</p><div class="suggestions">${suggestions.map(jump).join('')}</div>` :
       '<p>Try a different spelling, a shorter phrase or the base form of an English word.</p>'}`;
-  const featured = Object.hasOwn(guide, term) ? guide[term] : null;
-  const options = [...new Set([featured?.[0], ...senses.map(s => s[0])].filter(Boolean))];
-  const visible = pos => !filter || pos === filter;
-  const meanings = senses.filter(([pos]) => visible(pos));
-  const preview = featured && visible(featured[0]) ? 1 : 2;
-  const sense = ([pos, meaning, same, related, opposite]) => {
-    const group = (label, terms) => terms.length ? `<h4>${label}</h4>
-      <ul class="choices">${terms.map(w => choice(w, saved)).join('')}</ul>` : '';
-    return `<section class="sense"><small>${parts[pos]}</small><h3>${escape(meaning)}</h3>
-      ${group('Synonyms', same)}${group(pos === 'a' ? 'Similar words' : 'More specific words', related)}
+
+  const options = [...new Set(senses.map(s => s.pos))];
+  const meanings = senses.filter(s => !filter || s.pos === filter);
+  const active = selected === '' ? meanings : [meanings[Number(selected)]];
+  const preview = 3;
+  const count = new Set(meanings.flatMap(s => s.same)).size;
+  const overview = count > 1 ? count + ' alternatives · ' : '';
+  const shapes = {s:'Third person singular', ing:'Present participle', past:'Past tense', pp:'Past participle'};
+  const sense = ({term: head, pos, meaning, kind, same, related, opposite, notes, shape}) => {
+    const group = (label, terms) => terms.length ? `${label ? `<h4>${label}</h4>` : ''}
+      <ul class="choices">${terms.map(w => choice(w, saved, notes?.[w])).join('')}</ul>` : '';
+    const category = {near:'Near synonyms', guide:'Writer’s guide', inflected:shapes[shape],
+      wordnet:'WordNet', wiktionary:'Wiktionary'}[kind];
+    const name = kind === 'near' || kind === 'guide' || kind === 'inflected' ? '' : 'Synonyms';
+    return `<section class="sense" data-kind="${kind}"><small>${parts[pos]} · ${escape(category)}${head !== term ? ' · '+escape(head) : ''}</small>
+      <h3>${escape(meaning)}</h3>
+      ${group(name, same)}${group(pos === 'a' ? 'Similar words' : 'More specific words', related)}
       ${opposite.length ? `<div class="related">Opposite ${opposite.map(jump).join('')}</div>` : ''}
     </section>`;
   };
   return `<div class="row result-title"><div class="headword"><h2>${escape(term)}</h2>${bookmark(term, saved)}</div>
-    ${options.length > 1 ? `<select aria-label="Part of speech"><option value="">All meanings</option>
+    ${options.length > 1 ? `<select class="part" aria-label="Part of speech"><option value="">All types</option>
       ${options.map(pos => `<option value="${pos}" ${filter === pos ? 'selected' : ''}>${parts[pos]}</option>`).join('')}</select>` : ''}
     </div>
-    ${word !== term ? `<p>Showing the base form of “${escape(word)}”.</p>` : ''}
-    ${base ? `<div class="related">See also ${jump(base)}</div>` : ''}
-    ${featured && visible(featured[0]) ? `<section class="sense">
-      <small>${parts[featured[0]]} · Writer’s guide</small><h3>${featured[1]}</h3>
-      <ul class="choices">${Object.entries(featured[2]).map(([w, note]) => choice(w, saved, note)).join('')}</ul>
-    </section>` : ''}
-    ${meanings.slice(0, preview).map(sense).join('')}
-    ${meanings.length > preview ? `<details><summary>More meanings of “${escape(term)}” (${meanings.length - preview})</summary>
-      ${meanings.slice(preview).map(sense).join('')}</details>` : ''}`;
+    ${warning}
+    ${word !== term ? `<p class="root-note">Showing results for “${escape(word)}” under “${escape(term)}”.</p>` : ''}
+    ${bases.length ? `<div class="related">See also ${bases.map(jump).join('')}</div>` : ''}
+    ${meanings.length > 1 ? `<select class="meaning" aria-label="Choose a meaning">
+      <option value="">${overview}Browse ${meanings.length} groups</option>
+      ${meanings.map((s,i) => `<option value="${i}" ${String(i) === selected ? 'selected' : ''}>${parts[s.pos]} · ${escape(s.meaning)}</option>`).join('')}
+    </select>` : ''}
+    ${active.slice(0, preview).map(sense).join('')}
+    ${active.length > preview ? `<details><summary>More groups for “${escape(term)}” (${active.length - preview})</summary>
+      ${active.slice(preview).map(sense).join('')}</details>` : ''}`;
 }
+
 
 export function thesaurus(s) {
   const saved = s.savedWords ?? [];
@@ -219,8 +166,11 @@ export function bindThesaurus(main, saved, save, notify) {
   };
   entries.onchange = event => {
     if (event.target.matches('select')) {
-      entries.innerHTML = results(lastSearch, saved, event.target.value);
-      entries.querySelector('select').focus({preventScroll: true});
+      const picking = event.target.matches('.meaning');
+      const pos = entries.querySelector('.part')?.value ?? '';
+      entries.innerHTML = results(lastSearch, saved, pos, picking ? event.target.value : '');
+      entries.querySelector(picking ? '.meaning' : '.part').focus({preventScroll: true});
+      status.textContent = entries.querySelector('.sense h3')?.textContent || '';
     }
   };
   root.onclick = async event => {
