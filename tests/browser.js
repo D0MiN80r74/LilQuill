@@ -1068,6 +1068,10 @@ async function gardenVariety(width,height) {
   assert.equal(record.gardenKit.choices.seed,'tiger');
   await navigate(page,'Home');
   assert.ok(await page.locator('.plate .tiger').isVisible());
+  // A rare seed should never disappear under a visiting animal.
+  const visitor = await page.locator(width < 600 ? '.plate .owl' : '.plate .wren').boundingBox();
+  const seedBox = await page.locator('.plate .tiger').boundingBox();
+  assert.ok(seedBox.x + seedBox.width < visitor.x);
   await log(page,'Research',5);
   assert.equal(await text('.percent'),'52%');
   await page.reload();
