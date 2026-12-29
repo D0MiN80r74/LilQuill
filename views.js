@@ -3,7 +3,7 @@ import {art, landscape} from './landscape.js?v=7';
 import {dayButton, monthView} from './activity.js?v=7';
 import {STAGES, TIMED_TYPES, TYPES, activeLogs, calendar, current, dayKey, monthCalendar, progress, sessionDay, totals} from './model.js?v=7';
 import {icon, divider} from './icons.js?v=4';
-import {thesaurus} from './thesaurus.js';
+import {thesaurus, bindThesaurus} from './thesaurus.js?v=8';
 import {escape, num, words, minutes, percent} from './format.js';
 
 export const action = (key, label, symbol, size = 18) =>
@@ -202,5 +202,6 @@ function library(s) {
         <button class="link" data-action="projects">My manuscripts ${icon('arrow', 17)}</button></div>`}`;
 }
 
+export {bindThesaurus};
 export const views = {home, journal, garden: gardenPage, library, thesaurus};
 export {stats, dateLabel};

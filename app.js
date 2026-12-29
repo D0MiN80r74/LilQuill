@@ -2,10 +2,9 @@ import {
   KEY, TYPES, TIMED_TYPES, STAGES, activeLogs, calendar, current, dayKey, finish, garden, newProject, persist,
   monthCalendar, pauseTimer, progress, readJournal, rewardFor, selectGardenItem, selectProject, sessionDay, timeMilestone, totals, validDay
 } from './model.js?v=7';
-import {views, action, covers, cover, dateLabel, stats, projectProgress, timeGoalFields} from './views.js?v=7';
+import {views, bindThesaurus, action, covers, cover, dateLabel, stats, projectProgress, timeGoalFields} from './views.js?v=9';
 import {escape, num, leaves, minutes, words, percent} from './format.js';
 import {icon} from './icons.js?v=4';
-import {bindThesaurus} from './thesaurus.js?v=8';
 import {dailyRecord, flowers, milestoneRecord, monthView, stamp as flowerStamp} from './activity.js?v=7';
 import {clockText, displayTimer, timerView} from './stopwatch.js?v=7';
 import {art} from './landscape.js?v=7';

@@ -488,6 +488,11 @@ async function writersTools(width, height) {
   await page.getByRole('heading',{name:'walk',exact:true}).waitFor();
   assert.match(await text('.entries'),/trudged/);
   await capture(page,'walked');
+  await navigate(page, 'Home');
+  await navigate(page, 'Thesaurus');
+  assert.equal(await input.inputValue(), 'walked');
+  assert.equal(await text('.headword h2'), 'walk');
+  assert.ok(await page.locator('.shelf [data-lookup=walked]').isVisible());
   if (width < 600) {
     await page.setViewportSize({width:320,height:640});
     await search('uncharacteristically');
