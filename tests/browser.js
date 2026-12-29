@@ -126,9 +126,11 @@ async function run(width, height) {
   assert.equal((await read(page)).logs.length, 1);
   await page.keyboard.press('Escape');
   await log(page, 'Editing', 25, '2026-05-13');
+  assert.equal(await page.locator('progress').getAttribute('value'), '1250');
   await log(page, 'Planning', 15, '2026-05-13');
   assert.equal(await text('.balance'), '99 leaves');
-  assert.equal(await page.locator('progress').getAttribute('value'), '1000');
+  assert.equal(await page.locator('progress').getAttribute('value'), '1400');
+  assert.equal(await text('.count strong'), '1,000');
   assert.equal(await page.locator('.worked').count(), 2);
   await page.locator('.week .link').click();
   await page.selectOption('[name=weekly]', '4');
@@ -166,7 +168,8 @@ async function run(width, height) {
   assert.ok(await page.locator('.plate.butterfly').isVisible());
   await page.locator('.eyebrow').click();
   await page.locator('.projects button').first().click();
-  assert.equal(await page.locator('progress').getAttribute('value'), '4400');
+  assert.equal(await page.locator('progress').getAttribute('value'), '4800');
+  assert.equal(await text('.count strong'), '4,400');
   await nav('Journal');
   await page.selectOption('#period', 'project');
   assert.match(await text('[data-period=project]'), /4,400/);
@@ -272,14 +275,139 @@ async function legacyAndErrors() {
   console.log('Passed legacy migration and recovery checks');
 }
 
+async function writersTools(width, height) {
+  const page = await open(width, height);
+  const requests = [];
+  page.on('request', req => requests.push(req.url()));
+  const text = selector => page.locator(selector).innerText();
+  const value = () => page.locator('progress').getAttribute('value');
+  const press = name => click(page, name);
+  const setRate = async rate => {
+    await press('Edit manuscript');
+    await page.fill('[name=rate]', String(rate));
+    await press('Save changes');
+  };
+  await press('Edit manuscript');
+  await page.fill('[name=title]', 'The Salt Garden');
+  await page.fill('[name=goal]', '10000');
+  await capture(page, 'edit-goal');
+  await press('Save changes');
+  await log(page, 'Research', 30);
+  assert.match(await text('#notice'), /3% of goal/);
+  assert.equal(await value(), '300');
+  assert.equal(await text('.count strong'), '0');
+  assert.equal(await text('.percent'), 'Goal 3%');
+  assert.equal(await page.locator('.worked').count(), 1);
+  assert.equal(await text('.balance'), '45 leaves');
+  await log(page, 'Writing', 3000);
+  await log(page, 'Planning', 15);
+  await log(page, 'Editing', 45);
+  await page.reload();
+  assert.equal(await value(), '3900');
+  assert.equal(await text('.percent'), 'Goal 39%');
+  await capture(page, 'combined');
+  await page.locator('.percent').click();
+  assert.match(await text('.breakdown'), /30 min · 3%/);
+  assert.match(await text('.breakdown'), /45 min · 4.5%/);
+  await capture(page, 'breakdown');
+  await press('Close');
+  await setRate(0);
+  assert.equal(await value(), '3000');
+  await setRate(101);
+  assert.equal((await read(page)).projects[0].rate, 0);
+  await press('Close');
+  await setRate(20);
+  await page.reload();
+  assert.equal(await value(), '4800');
+  assert.equal(await text('.count strong'), '3,000');
+  await log(page, 'Research', 260);
+  assert.match(await text('#notice'), /Project goal reached/);
+  assert.doesNotMatch(await text('#notice'), /Word goal reached/);
+  await navigate(page, 'Journal');
+  assert.match(await text('[data-period=all]'), /4h 50m/);
+  await press('Finish manuscript');
+  await press('Add to library');
+  await page.waitForURL('**/#library');
+  assert.match(await text('.book-details'), /4h 50m/);
+  const s = await read(page);
+  assert.equal(s.books[0].words, 3000);
+  assert.equal(s.books[0].research, 290);
+  assert.equal(s.books[0].minutes, 350);
+  await press('Close');
+  await navigate(page,'Home');
+  assert.equal(await value(), '0');
+  assert.ok(!requests.some(url => url.includes('/words/')));
+
+  await navigate(page, 'Thesaurus');
+  assert.ok(await page.locator('.lookup button').evaluate(el => el.clientHeight < 60));
+  const input = page.getByRole('searchbox');
+  async function search(word) {
+    await input.fill(word);
+    await input.press('Enter');
+  }
+  await capture(page, 'thesaurus');
+  await page.locator('[data-lookup=quiet]').click();
+  await page.locator('[data-save=hushed]').first().waitFor();
+  await capture(page, 'synonyms');
+  await page.context().grantPermissions(['clipboard-read','clipboard-write']);
+  await page.locator('[data-copy=hushed]').first().click();
+  assert.equal(await page.evaluate(() => navigator.clipboard.readText()), 'hushed');
+  await page.locator('[data-save=hushed]').first().click();
+  assert.deepEqual((await read(page)).savedWords, ['hushed']);
+  if (width < 600) {
+    await press('Saved');
+    assert.ok(await page.locator('.shelf h2').evaluate(h => h === document.activeElement));
+  }
+  await page.locator('.entries summary').click();
+  assert.ok(await page.locator('.entries details[open]').isVisible());
+  await page.locator('.entries [data-lookup=tranquil]').first().click();
+  await page.getByRole('heading',{name:'tranquil', exact:true}).waitFor();
+  assert.match(await text('.entries'), /placid/);
+  await search('  HAPPY!  ');
+  await page.getByRole('heading',{name:'happy', exact:true}).waitFor();
+  assert.match(await text('.entries'), /joyful/);
+  await search('  wrote ');
+  await page.getByRole('heading',{name:'write',exact:true}).waitFor();
+  assert.match(await text('.entries'), /compose/);
+  await search('bAnK');
+  await page.getByRole('heading',{name:'bank', exact:true}).waitFor();
+  await page.selectOption('.entries select','n');
+  assert.match(await text('.entries'), /financial institution/);
+  assert.match(await text('.entries'), /riverbank/);
+  await search('hapy');
+  await page.locator('.entries [data-lookup=happy]').waitFor();
+  // Out-of-order loads must not replace a newer search.
+  await page.route('**/words/z.json', async route => {
+    await new Promise(resolve => setTimeout(resolve, 450));
+    await route.continue();
+  });
+  await search('zeal');
+  await search('happy');
+  await page.getByRole('heading', {name:'happy', exact:true}).waitFor();
+  await page.waitForLoadState('networkidle');
+  assert.equal(await text('.headword h2'), 'happy');
+  await search('<img src=x>');
+  await page.getByText(/No match for/).waitFor();
+  assert.equal(await page.locator('.entries img').count(), 0);
+  assert.ok(requests.every(req => req.startsWith(url)));
+  assert.ok(requests.filter(req => req.includes('/words/')).every(req => /\/words\/[a-z]\.json$/.test(req)));
+  await page.reload();
+  assert.match(await text('.shelf'), /hushed/);
+  await page.locator('.shelf [data-save=hushed]').click();
+  assert.deepEqual((await read(page)).savedWords, []);
+  await page.close();
+  console.log('Passed research, time credit, thesaurus search and bookmarks', width);
+}
+
+
 async function narrowLayouts() {
   const page = await open(320, 640);
   const title = 'A'.repeat(90);
   await seed(page, JSON.stringify({title, goal:75000, logs:[{n:90000,type:'Writing',date:'1/1/2022',reward:4500}],
     books:[{title, words:120000, sessions:40, minutes:862, date:'1/1/2020', author:title}]}));
-  for (const width of [320, 375, 691, 768, 821, 1024]) {
+  for (const width of [320, 375, 691, 768, 821, 960, 1001, 1024]) {
     await page.setViewportSize({width, height:760});
-    for (const name of ['Home','Journal','Garden','Library']) {
+    for (const name of ['Home','Journal','Garden','Library','Thesaurus']) {
       await navigate(page,name);
       await layout(page);
       if (name === 'Home') assert.match(await page.locator('.percent').innerText(), /120%/);
@@ -295,6 +423,8 @@ async function narrowLayouts() {
 }
 
 try {
+  await writersTools(390, 844);
+  await writersTools(1280, 900);
   await run(390, 844);
   await run(1280, 900);
   await legacyAndErrors();

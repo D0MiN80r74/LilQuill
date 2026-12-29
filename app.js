@@ -1,9 +1,11 @@
 import {
-  KEY, TYPES, STAGES, activeLogs, current, dayKey, finish, garden, newProject, persist,
-  readJournal, rewardFor, selectProject, sessionDay, totals, validDay
-} from './model.js';
-import {views, action, covers, cover, dateLabel, escape, num, leaves, minutes, words, stats} from './views.js';
-import {icon} from './icons.js';
+  KEY, TYPES, STAGES, DEFAULT_RATE, activeLogs, current, dayKey, finish, garden, newProject, persist,
+  progress, readJournal, rewardFor, selectProject, sessionDay, totals, validDay
+} from './model.js?v=4';
+import {views, action, covers, cover, dateLabel, stats} from './views.js?v=4';
+import {escape, num, leaves, minutes, words, percent} from './format.js';
+import {icon} from './icons.js?v=4';
+import {bindThesaurus} from './thesaurus.js';
 
 const $ = selector => document.querySelector(selector);
 const main = $('main');
@@ -29,6 +31,8 @@ function render() {
   $('.utilities').innerHTML = `<a class="balance" href="#garden" aria-label="${leaves(growth.balance)}, view garden">
     ${icon('leaf', 19)}${leaves(growth.balance)}</a>${action('settings', 'Settings', 'settings', 22)}`;
   main.innerHTML = views[page](state, growth);
+  if (page === 'thesaurus') bindThesaurus(main, state.savedWords ?? [], savedWords =>
+    save({...state, savedWords}), notify);
   document.title = `${page[0].toUpperCase() + page.slice(1)} · LilQuill`;
 }
 
@@ -59,7 +63,7 @@ function error(message) {
   alert.scrollIntoView({block: 'nearest'});
 }
 
-function commit(next, message, restore = false) {
+function save(next, restore = false) {
   try {
     raw = persist(localStorage, raw, next, restore);
   } catch (e) {
@@ -68,6 +72,11 @@ function commit(next, message, restore = false) {
     return false;
   }
   state = next;
+  return true;
+}
+
+function commit(next, message, restore = false) {
+  if (!save(next, restore)) return false;
   const previous = document.activeElement;
   dialog.close();
   render();
@@ -77,6 +86,7 @@ function commit(next, message, restore = false) {
 }
 
 function modal(title, body, onSubmit, submit = 'Save changes') {
+  notice.textContent = '';
   dialog.innerHTML = `<div class="row"><h2 id="dialog-title">${escape(title)}</h2>${action('close', 'Close', 'close', 22)}</div>
     <form>${body}<div role="alert"></div>
       ${onSubmit ? `<button class="primary" type="submit">${submit}</button>` : ''}
@@ -133,19 +143,26 @@ function logSession() {
     const after = garden(next);
     const grown = after.stage > before.stage;
     const flower = after.specimens.find((p, i) => p.earned && !before.specimens[i].earned);
-    const reached = totals(activeLogs(state)).Writing < state.goal && totals(activeLogs(next)).Writing >= state.goal;
+    const data = totals(activeLogs(next));
+    const {points, rate} = progress(current(next), data);
+    const delta = writing ? n : n * rate;
+    const reached = points - delta < state.goal && points >= state.goal;
+    const wordGoal = writing && data.Writing - n < state.goal && data.Writing >= state.goal;
     const messages = [
-      reached && 'Word goal reached!', grown && `Wild rose · ${STAGES[after.stage].name}`,
+      wordGoal ? 'Word goal reached!' : reached && 'Project goal reached!',
+      grown && `Wild rose · ${STAGES[after.stage].name}`,
       flower && `${flower.name} collected`, before.rank !== after.rank && after.rank
     ].filter(Boolean);
-    const summary = `${writing ? words(n) : minutes(n) + ' ' + type.toLowerCase()} · +${leaves(reward)}`;
+    const gain = delta ? ' · +' + percent(100 * delta / state.goal) + ' of goal' : '';
+    const summary = `${writing ? words(n) : minutes(n) + ' ' + type.toLowerCase()}${gain} · +${leaves(reward)}`;
     if (!commit(next, [messages.join(' · ') || 'Session saved', summary].join(' — '))) return;
     if (grown) $('.plate')?.classList.add('unfold');
     chime();
   }, 'Save session');
   $('.types').onchange = event => {
     const writing = event.target.value === 'Writing';
-    $('#unit').textContent = writing ? 'Words written' : 'Minutes spent ' + event.target.value.toLowerCase();
+    $('#unit').textContent = writing ? 'Words written' : 'Minutes spent ' +
+      (event.target.value === 'Research' ? 'researching' : event.target.value.toLowerCase());
     $('#amount').max = writing ? 100000 : 1440;
     $('#amount').value = '';
     $('#amount').focus();
@@ -154,26 +171,46 @@ function logSession() {
 
 function manuscripts() {
   modal('My manuscripts', `<div class="projects">${state.projects.map((p, i) => {
-    const count = totals(state.logs.filter(l => l.projectId === p.id)).Writing;
+    const data = totals(state.logs.filter(l => l.projectId === p.id && !l.archived));
     return `<button type="button" data-action="switch" data-index="${i}">
-      <span>${escape(p.title)}<small>${num(count)} / ${words(p.goal)}</small></span>
+      <span>${escape(p.title)}<small>${num(data.Writing)} / ${words(p.goal)} · ${escape(percent(progress(p, data).percent))} of goal</small></span>
       ${icon(p.id === state.activeId ? 'check' : 'right')}</button>`;
   }).join('')}</div>
     <button type="button" class="primary" data-action="new">${icon('plus')}New manuscript</button>`);
+}
+
+function showGoal() {
+  const data = totals(activeLogs(state));
+  const {rate, points, percent: pct} = progress(current(state), data);
+  modal('Goal breakdown', `
+    <p>${escape(state.title)}</p>
+    <h3>${escape(percent(pct))} of your goal</h3>
+    <p>${num(points)} of ${num(state.goal)} points</p>
+    <dl class="breakdown">${TYPES.map(type => {
+      const writing = type === 'Writing';
+      const amount = data[type];
+      return `<div class="row"><dt>${icon(type.toLowerCase(), 17)}${type}</dt>
+        <dd>${writing ? words(amount) : minutes(amount)} · ${escape(percent(amount * (writing ? 1 : rate) * 100 / state.goal))}</dd></div>`;
+    }).join('')}</dl>
+    <p>Each word earns one point. ${rate ? `Each minute of editing, planning or research earns ${rate} ${rate === 1 ? 'point' : 'points'}. Your word count stays separate.` :
+      'Only words count towards this goal. Time still grows your garden.'}</p>
+    <button class="link" type="button" data-action="edit">Adjust goal ${icon('arrow', 16)}</button>`);
 }
 
 function editProject(create) {
   modal(create ? 'New manuscript' : 'Edit manuscript', `
     <label>Manuscript title<input name="title" required value="${create ? '' : escape(state.title)}" autofocus></label>
     <label>Word goal<input name="goal" type="number" min="1" step="1" max="9007199254740991" inputmode="numeric" required value="${create ? 80000 : state.goal}"></label>
+    <label>Goal points per minute<input name="rate" type="number" min="0" max="100" step="1" inputmode="numeric" required aria-describedby="rate-help" value="${create ? DEFAULT_RATE : current(state).rate ?? DEFAULT_RATE}"></label>
+    <p id="rate-help">One word earns one point. Set how much each minute of editing, planning or research adds to the bar for this manuscript, including past sessions. Choose 0 for words only.</p>
     ${create ? '' : '<button type="button" class="link" data-action="finish">Finish manuscript ' + icon('arrow', 16) + '</button>'}`,
-  ({title, goal}) => {
+  ({title, goal, rate}) => {
     const next = structuredClone(state);
     title = title.trim();
     if (!title) return error('Give this manuscript a title.');
-    if (create) newProject(next, title, Number(goal));
+    if (create) newProject(next, title, Number(goal), Number(rate));
     else {
-      Object.assign(current(next), {title, goal: Number(goal)});
+      Object.assign(current(next), {title, goal: Number(goal), rate: Number(rate)});
       selectProject(next, next.activeId);
     }
     if (commit(next, create ? 'New manuscript started.' : 'Manuscript updated.') && create) location.hash = 'home';
@@ -215,7 +252,8 @@ function showBook(index, fresh = false) {
     <p>Completed ${b.day ? dateLabel(b.day) : escape(b.date)}</p>
     ${b.dedication ? `<blockquote>${escape(b.dedication)}</blockquote>` : ''}
     ${stats([['Words', num(b.words)], ['Sessions', num(b.sessions)],
-      ...(split ? [['Editing', minutes(b.editing)], ['Planning', minutes(b.planning)]] : [['Editing & planning', minutes(b.minutes)]])])}
+      ...(split ? [['Editing', minutes(b.editing)], ['Planning', minutes(b.planning)]] : [['Editing & planning', minutes(b.minutes)]]),
+      ...(b.research ? [['Research', minutes(b.research)]] : [])])}
     <p class="reward">${icon('leaf', 16)} California poppy · +100 leaves</p>
   </div>`);
 }
@@ -224,7 +262,7 @@ function settings(weeklyOnly) {
   modal(weeklyOnly ? 'Weekly goal' : 'Settings', `
     <label>Days per week<select name="weekly">${[1,2,3,4,5,6,7].map(n =>
       `<option ${n === state.weekly ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
-    <p>Each day you write, edit or plan counts once, Monday to Sunday. Rest days won’t affect your garden.</p>
+    <p>Each day you write, edit, plan or research counts once, Monday to Sunday. Rest days won’t affect your garden.</p>
     ${weeklyOnly ? '' : `<label class="option"><input type="checkbox" name="night" ${state.night ? 'checked' : ''}>Evening theme</label>
       <label class="option"><input type="checkbox" name="sound" ${state.sound ? 'checked' : ''}>Celebration chime</label>
       <h3>Journal data</h3>${backupControls}`}`, form => {
@@ -276,7 +314,7 @@ function showPlant(p) {
 }
 
 const actions = {
-  log: logSession, settings: () => settings(false), weekly: () => settings(true),
+  log: logSession, goal: showGoal, settings: () => settings(false), weekly: () => settings(true),
   new: () => editProject(true), edit: () => editProject(false), projects: manuscripts,
   close: () => dialog.close(), finish: finishProject, book: i => showBook(i), session: showSession,
   stage: i => showPlant(STAGES[i]), specimen: i => showPlant(garden(state).specimens[i]),

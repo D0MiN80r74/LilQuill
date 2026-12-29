@@ -1,13 +1,8 @@
-import {RANKS, STAGES, activeLogs, calendar, dayKey, sessionDay, totals} from './model.js';
-import {icon, divider} from './icons.js';
+import {RANKS, STAGES, TYPES, activeLogs, calendar, current, dayKey, progress, sessionDay, totals} from './model.js?v=4';
+import {icon, divider} from './icons.js?v=4';
+import {thesaurus} from './thesaurus.js';
+import {escape, num, words, minutes, percent} from './format.js';
 
-export const escape = value => String(value ?? '').replace(/[&<>"']/g, c => ({
-  '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
-})[c]);
-export const num = n => n.toLocaleString('en-US');
-export const words = n => `${num(n)} ${n === 1 ? 'word' : 'words'}`;
-export const minutes = n => n < 60 ? `${n} min` : `${Math.floor(n/60)}h${n%60 ? ' ' + n%60 + 'm' : ''}`;
-export const leaves = n => `${num(n)} ${n === 1 ? 'leaf' : 'leaves'}`;
 export const action = (key, label, symbol, size = 18) =>
   `<button class="icon" type="button" data-action="${key}" title="${label}" aria-label="${label}">${icon(symbol, size)}</button>`;
 const logButton = `<button class="primary" data-action="log">${icon('plus')}Log session</button>`;
@@ -40,6 +35,8 @@ function thisWeek(s) {
   const days = calendar(s.logs);
   const done = days.filter(d => d.sessions).length;
   const sum = key => days.reduce((t, d) => t + d[key], 0);
+  const summary = TYPES.filter(type => sum(type)).map(type =>
+    type === 'Writing' ? words(sum(type)) : minutes(sum(type)) + ' ' + type.toLowerCase());
   return `<section class="week">
     <div class="row"><h2>This week</h2>
       <button class="link" data-action="weekly" aria-label="Weekly goal, ${done} of ${s.weekly} days">
@@ -53,21 +50,28 @@ function thisWeek(s) {
         <span>${sessions ? icon('leaf', 20) : ''}</span>
       </li>`;
     }).join('')}</ol>
-    <p class="week-note">${done ? `${words(sum('Writing'))} &nbsp;·&nbsp; ${minutes(sum('Editing'))} editing &nbsp;·&nbsp; ${minutes(sum('Planning'))} planning` : 'Writing, editing and planning all count.'}</p>
+    <p class="week-note">${done ? summary.join(' · ') : 'Writing, editing, planning and research all count.'}</p>
   </section>`;
 }
 
 function home(s, {stage}) {
-  const count = totals(activeLogs(s)).Writing;
-  const pct = 100 * count / s.goal;
-  const label = pct > 0 && pct < 1 ? '&lt;1' : num(Math.floor(pct));
+  const data = totals(activeLogs(s));
+  const {points, credit, percent: pct} = progress(current(s), data);
+  const writtenWidth = 100 * data.Writing / Math.max(s.goal, points);
+  const timed = TYPES.slice(1).filter(type => data[type] > 0);
+  const effort = timed.length === 1 ? timed[0].toLowerCase() : 'across ' + timed.length + ' activities';
   const plant = STAGES[stage];
   return `<section class="hero">
     <div class="manuscript">
       <button class="eyebrow" data-action="projects">${icon('book', 17)}Current manuscript ${icon('down', 14)}</button>
       <div class="title"><h1>${escape(s.title)}</h1>${action('edit', 'Edit manuscript', 'edit', 19)}</div>
-      <div class="row count"><span><strong>${num(count)}</strong> <span class="slash">/</span> ${words(s.goal)}</span><span class="percent">${label}%</span></div>
-      <progress aria-label="Manuscript word goal" value="${Math.min(count, s.goal)}" max="${s.goal}"></progress>
+      <div class="row count"><span><strong>${num(data.Writing)}</strong> <span class="slash">/</span> ${words(s.goal)}</span>
+        <button class="percent" data-action="goal" title="View goal breakdown">Goal ${escape(percent(pct))} ${icon('info', 16)}</button></div>
+      <div class="meter">
+        <progress aria-label="Manuscript goal" aria-valuetext="${escape(percent(pct))} of goal, ${words(data.Writing)} and ${num(credit)} points from time" value="${Math.min(points, s.goal)}" max="${s.goal}"></progress>
+        <span style="width:${writtenWidth}%"></span>
+      </div>
+      ${credit ? `<p class="credit">${minutes(data.minutes)} ${effort} · +${escape(percent(100 * credit / s.goal))} of goal</p>` : ''}
       ${logButton}
     </div>
     <a class="plate ${plant.image}" href="#garden">
@@ -94,6 +98,7 @@ function stats(data) {
 function journal(s, {all}) {
   const logs = activeLogs(s);
   const project = totals(logs);
+  const goal = progress(current(s), project);
   const writingDays = new Set(logs.filter(l => l.type === 'Writing').map(l => sessionDay(l) ?? l.date));
   const pace = writingDays.size ? Math.round(project.Writing / writingDays.size) : 0;
   const today = dayKey();
@@ -103,6 +108,7 @@ function journal(s, {all}) {
     <section class="current">
       <div><button class="eyebrow" data-action="projects">Current manuscript ${icon('down', 14)}</button>
         <h2>${escape(s.title)}</h2>
+        <button class="link" data-action="goal">Goal ${escape(percent(goal.percent))} ${icon('info', 16)}</button>
         <p>${num(project.Writing)} / ${words(s.goal)}${pace ? ' <span>' + words(pace) + ' per writing day</span>' : ''}</p></div>
       <div class="actions"><button class="plain" data-action="edit">Edit manuscript</button>
         <button class="secondary" data-action="finish">Finish manuscript</button></div>
@@ -112,7 +118,7 @@ function journal(s, {all}) {
         <option value="all">All time</option><option value="month">This month</option><option value="today">Today</option><option value="project">This project</option></select></div>
       ${Object.entries({all, month, today: daily, project}).map(([period, data]) => `<div data-period="${period}" ${period === 'all' ? '' : 'hidden'}>${stats([
         ['Words', num(data.Writing)], ['Sessions', num(data.sessions)], ['Editing', minutes(data.Editing)],
-        ['Planning', minutes(data.Planning)], ['Best session', words(data.best)]
+        ['Planning', minutes(data.Planning)], ['Research', minutes(data.Research)], ['Best session', words(data.best)]
       ])}</div>`).join('')}
     </section>
     <section class="history"><h2>Session history</h2>${sessionList(s)}</section>`;
@@ -123,7 +129,7 @@ function gardenView(s, {all, stage, growth, rank, specimens}) {
   return `<div class="page-title"><h1>Garden</h1></div>
     <section class="growth">
       <h2>Wild rose</h2>
-      <p>${next ? `${num(next.at - growth)} more words to ${next.name}. Each minute of editing or planning counts as ten words of growth.` : 'Your rose has reached maturity. Revisit any stage below.'}</p>
+      <p>${next ? `${num(next.at - growth)} more words to ${next.name}. Each minute of editing, planning or research counts as ten words of growth.` : 'Your rose has reached maturity. Revisit any stage below.'}</p>
       <div class="plates">${STAGES.map((p, i) =>
         `<button data-action="stage" data-index="${i}" ${i > stage ? 'disabled' : ''}>
           <img alt="" src="./assets/${p.image}.webp">
@@ -163,5 +169,5 @@ function library(s) {
         <button class="link" data-action="projects">My manuscripts ${icon('arrow', 17)}</button></div>`}`;
 }
 
-export const views = {home, journal, garden: gardenView, library};
+export const views = {home, journal, garden: gardenView, library, thesaurus};
 export {stats, dateLabel};

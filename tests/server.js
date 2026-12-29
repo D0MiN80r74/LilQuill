@@ -3,7 +3,7 @@ import {readFile} from 'node:fs/promises';
 import {extname} from 'node:path';
 import {once} from 'node:events';
 
-const mime = {'.js':'text/javascript', '.css':'text/css', '.html':'text/html', '.webp':'image/webp', '.woff2':'font/woff2', '.svg':'image/svg+xml'};
+const mime = {'.txt':'text/plain', '.json':'application/json', '.js':'text/javascript', '.css':'text/css', '.html':'text/html', '.webp':'image/webp', '.woff2':'font/woff2', '.svg':'image/svg+xml'};
 
 export async function startServer() {
   const server = createServer(async (req, res) => {

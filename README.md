@@ -5,10 +5,13 @@
 ## Using the journal
 
 - Select **Current manuscript** to add a project or switch between drafts. Use the pencil to rename the draft or change its goal.
-- **Log session** records 1–100,000 new words or 1–1,440 minutes of editing or planning. Choose today or a past date, and optionally leave yourself a note.
+- **Log session** records 1–100,000 new words or 1–1,440 minutes of editing, planning or research. Choose today or a past date, and optionally leave yourself a note.
+- Select the **Goal** percentage to see how much each activity contributed. The green part of the bar represents written words and the amber part represents time. Each word earns one point. By default, each minute of editing, planning or research earns ten points. For a 10,000-word goal, 3,000 words plus 90 minutes gives 39% progress. The manuscript still contains 3,000 words.
+- **Adjust goal** changes the per-minute rate for a manuscript, from 0 (words only) to 100. The bar recalculates from all its sessions, including earlier ones. Reaching 100% does not automatically archive the draft. The actual word count, rewards, records and garden never change when you adjust the rate.
 - The week runs Monday to Sunday in local time. Each day with any activity counts once across all manuscripts. Change the target in Settings or next to This week. Taking time off has no penalty.
 - **Journal** lists every session, including work on completed books. Choose all time, this month, today or this project for statistics. The current draft's pace is the mean words per day on which you wrote for that draft.
-- **Garden** shows each wild rose stage. The rose starts with a blossom. It grows at 1,000, 5,000 and 25,000 lifetime words, with each minute editing or planning worth ten words for growth alone. Ranks and manuscript totals only use written words. Collect lavender for 30 minutes of editing or planning, forget-me-nots at 10,000 written words and a California poppy for your first book.
+- **Garden** shows each wild rose stage. The rose starts with a blossom. It grows at 1,000, 5,000 and 25,000 lifetime words, with each minute spent editing, planning or researching worth ten words of growth. Ranks and manuscript totals only use written words. Collect lavender for 30 minutes of editing, planning or research, forget-me-nots at 10,000 written words and a California poppy for your first book.
+- **Thesaurus** searches English words and short phrases. Choose a part of speech or expand more meanings. Select a suggestion to explore it, use the copy icon to paste it into your editor, or bookmark a word for later. The writer’s guide adds notes on tone for selected everyday words.
 - **Finish manuscript** binds a book after at least one session, even below the original goal. Choose a cloth colour, author and dedication. Only the selected draft's sessions are archived. The other manuscripts remain active.
 - Settings includes an evening theme and an optional chime. Motion respects the system preference for reduced motion.
 
@@ -20,6 +23,8 @@ The original single-project format is migrated in memory when opened. The first 
 
 The original leaf balance starts at 30, adds the recorded rewards and 100 per book, then deducts historical purchases. New sessions earn one leaf per 20 words or two minutes, rounded down with a minimum of one. Nothing can be spent in the journal.
 
+Backups include saved words, project rates and research sessions. Recent searches are kept only in memory. Dictionary lookups fetch a static file by first letter from the same site, with no external search service. The first lookup of a section needs a connection unless the browser has cached it.
+
 An unreadable save is left in place and can be downloaded from the recovery screen. A restore keeps the preceding raw value at `lq2.before-restore` when present. If storage is full or another tab has changed the save, the app reports the failure instead of displaying unsaved results. Local recovery copies are on the same device and can be lost with the rest of the browser data.
 
 ## Development
@@ -28,6 +33,7 @@ No build step or runtime package installation is needed. Serve this folder over 
 
 - `model.js` contains validation, persistence, migration, goals and rewards.
 - `views.js`, `icons.js` and `journal.css` render the pages. `app.js` contains events and dialogs.
+- `thesaurus.js` handles dictionary searches and bookmarking. `word-guide.js` contains LilQuill’s original usage notes.
 - Run the regression suite with Node 22 or newer.
 
 ```sh
@@ -41,6 +47,8 @@ Set `CHROMIUM_PATH` to test with an existing Chromium executable. The suite star
 Before publishing, test the proposed commit on a branch. Check the workflow for the final SHA and match the Pages build's commit to that SHA, then compare the live files with the build. Browser regression and Pages deployment are separate jobs.
 
 ## Artwork and licences
+
+The English dictionary is derived from [WordNet 3.1](https://wordnetcode.princeton.edu/wn3.1.dict.tar.gz), Copyright 2011 by Princeton University. All rights reserved. The [licence and disclaimer](assets/words/LICENSE.txt) are also included in every dictionary file. To reproduce the 26 sections, extract the linked dictionary archive and run `python3 tools/wordnet.py /path/to/dict`. The conversion keeps 78,633 English headwords and phrases with alternatives, groups them by sense, and separates synonyms, similar or more specific words and opposites.
 
 The wild rose studies, pressed flowers and open notebook were generated specifically for LilQuill with OpenAI image generation and exported as WebP. The quill, interface icons, ornament and paper texture are drawn in SVG in this repository. Book covers use CSS and the poppy illustration.
 

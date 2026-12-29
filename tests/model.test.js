@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {
   BACKUP, KEY, activeLogs, calendar, dayKey, finish, garden, newProject,
-  persist, readJournal, rewardFor, totals, validDay, weekOf
+  persist, progress, readJournal, rewardFor, totals, validDay, weekOf
 } from '../model.js';
 
 const log = (n, type = 'Writing', extra = {}) =>
@@ -111,4 +111,64 @@ test('weekly goals use seven local calendar days, even across a year boundary', 
   assert.equal(days.filter(d => d.sessions).length, 2);
   assert.equal(days[0].minutes, 47);
   assert.equal(days[6].Writing, 50);
+});
+
+test('time credits old and new sessions without inflating words or changing rewards', () => {
+  const s = readJournal(raw);
+  const project = s.projects[0];
+  const initial = totals(activeLogs(s));
+  assert.equal(progress(project, initial).points, 390);
+  s.logs.push(log(30, 'Research'), log(15, 'Editing'));
+  const data = totals(activeLogs(s));
+  const balance = garden(s).balance;
+  const growth = garden(s).growth;
+  assert.equal(data.minutes, 48);
+  assert.equal(data.Writing, 360);
+  assert.equal(progress(project, data).points, 840);
+  project.rate = 0;
+  assert.equal(progress(project, data).points, 360);
+  project.rate = 25;
+  assert.equal(progress(project, data).points, 1560);
+  assert.equal(garden(s).balance, balance);
+  assert.equal(garden(s).growth, growth);
+  newProject(s, 'An essay', 2000);
+  assert.equal(progress(s.projects[1], totals(activeLogs(s))).points, 0);
+  s.savedWords = ['glimmer', 'keen'];
+  assert.deepEqual(readJournal(JSON.stringify(s)), s);
+  for (const rate of [-1, 1.1, 101, '10', null]) {
+    project.rate = rate;
+    assert.throws(() => readJournal(JSON.stringify(s)));
+  }
+});
+
+test('research alone earns recognition and can be archived without adding manuscript words', () => {
+  const s = readJournal(null);
+  s.logs.push(log(30, 'Research'));
+  assert.ok(garden(s).specimens[0].earned);
+  assert.equal(garden(s).all.Writing, 0);
+  assert.equal(garden(s).rank, 'New writer');
+  finish(s, {title: 'Notes on winter'});
+  assert.equal(s.books[0].words, 0);
+  assert.equal(s.books[0].research, 30);
+  assert.equal(totals(activeLogs(s)).minutes, 0);
+});
+
+test('all local dictionary sections have definitions, alternatives and the licence', async () => {
+  const {readFile} = await import('node:fs/promises');
+  const licence = await readFile('assets/words/LICENSE.txt', 'utf8');
+  let total = 0;
+  for (const letter of 'abcdefghijklmnopqrstuvwxyz') {
+    const {license, words} = JSON.parse(await readFile('assets/words/' + letter + '.json', 'utf8'));
+    assert.equal(license, licence.trim());
+    for (const [word, senses] of Object.entries(words)) {
+      assert.equal(word[0], letter);
+      assert.ok(senses.length);
+      for (const [pos, meaning, same, related, opposite] of senses) {
+        assert.ok(['n', 'v', 'a', 'r'].includes(pos) && meaning.length, word);
+        assert.ok(same.length + related.length + opposite.length, word);
+      }
+      total++;
+    }
+  }
+  assert.ok(total > 78000);
 });

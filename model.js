@@ -2,7 +2,8 @@
 // arrays so moving to the journal never spends (or refunds) historical leaves.
 export const KEY = 'lq2';
 export const BACKUP = 'lq2.before-journal';
-export const TYPES = ['Writing', 'Editing', 'Planning'];
+export const TYPES = ['Writing', 'Editing', 'Planning', 'Research'];
+export const DEFAULT_RATE = 10;
 export const COST = {plant: 20, rug: 35, lamp: 45, shelf: 70, cat: 90, desk: 110, art: 55, curtain: 60};
 export const RANKS = [
   [100, 'First Quill'], [1000, 'Ink Sprout'], [5000, 'Story Gardener'],
@@ -68,13 +69,13 @@ export function rewardFor(type, n) {
 }
 
 export function totals(logs) {
-  const result = {Writing: 0, Editing: 0, Planning: 0, sessions: logs.length, leaves: 0, best: 0};
+  const result = {Writing: 0, Editing: 0, Planning: 0, Research: 0, sessions: logs.length, leaves: 0, best: 0};
   for (const log of logs) {
     result[log.type] += log.n;
     result.leaves += log.reward;
     if (log.type === 'Writing') result.best = Math.max(result.best, log.n);
   }
-  result.minutes = result.Editing + result.Planning;
+  result.minutes = result.Editing + result.Planning + result.Research;
   return result;
 }
 
@@ -86,7 +87,7 @@ export function garden(s) {
   const stage = STAGES.findLastIndex(item => item.at <= growth);
   const rank = RANKS.findLast(([n]) => n <= all.Writing)?.[1] || 'New writer';
   const specimens = [
-    {image: 'lavender', name: 'Lavender', earned: all.minutes >= 30, need: '30 minutes editing or planning'},
+    {image: 'lavender', name: 'Lavender', earned: all.minutes >= 30, need: '30 minutes editing, planning or researching'},
     {image: 'forget', name: 'Forget-me-not', earned: all.Writing >= 10000, need: '10,000 words written'},
     {image: 'poppy', name: 'California poppy', earned: s.books.length > 0, need: 'Finish a manuscript'}
   ];
@@ -101,15 +102,24 @@ export function activeLogs(s) {
   return s.logs.filter(log => !log.archived && log.projectId === s.activeId);
 }
 
+// Recalculate from the sessions, never add time credit to the word count.
+// A project can change its rate without changing rewards or garden growth.
+export function progress(project, data) {
+  const rate = project.rate ?? DEFAULT_RATE;
+  const credit = data.minutes * rate;
+  const points = data.Writing + credit;
+  return {rate, credit, points, percent: 100 * points / project.goal};
+}
+
 export function selectProject(s, id) {
   s.activeId = id;
   const {title, goal} = current(s);
   Object.assign(s, {title, goal});
 }
 
-export function newProject(s, title, goal) {
+export function newProject(s, title, goal, rate = DEFAULT_RATE) {
   const id = crypto.randomUUID();
-  s.projects.push({id, title, goal});
+  s.projects.push({id, title, goal, rate});
   selectProject(s, id);
 }
 
@@ -120,7 +130,7 @@ export function finish(s, details) {
   s.books.push({
     ...details, projectId: s.activeId, date: new Date().toLocaleDateString(),
     day: dayKey(), words: stats.Writing, sessions: stats.sessions,
-    minutes: stats.minutes, editing: stats.Editing, planning: stats.Planning
+    minutes: stats.minutes, editing: stats.Editing, planning: stats.Planning, research: stats.Research
   });
   for (const log of logs) log.archived = true;
   s.projects = s.projects.filter(p => p.id !== s.activeId);
@@ -138,12 +148,13 @@ function validLog(l) {
 function validBook(b) {
   return b && nonempty(b.title) && nonempty(b.date) && integer(b.words)
     && integer(b.sessions) && integer(b.minutes) && optional(b.day, validDay)
-    && optional(b.dedication, string) && optional(b.author, string)
+    && optional(b.dedication, string) && optional(b.author, string) && optional(b.research, integer)
     && optional(b.color, color => string(color) && /^#[0-9a-f]{6}$/i.test(color));
 }
 
 function validProject(p) {
-  return p && nonempty(p.id) && nonempty(p.title) && integer(p.goal, 1);
+  return p && nonempty(p.id) && nonempty(p.title) && integer(p.goal, 1)
+    && optional(p.rate, n => integer(n, 0, 100));
 }
 
 export function readJournal(raw) {
@@ -152,6 +163,7 @@ export function readJournal(raw) {
     || !Array.isArray(s.logs) || !s.logs.every(validLog)
     || !optional(s.books, a => Array.isArray(a) && a.every(validBook))
     || !optional(s.weekly, n => integer(n, 1, 7))
+    || !optional(s.savedWords, a => Array.isArray(a) && a.every(w => nonempty(w) && w.length <= 80))
     || ![s.owned, s.placed].every(a => optional(a, list => Array.isArray(list) && list.every(string)))) {
     throw Error('Invalid journal');
   }
