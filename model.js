@@ -2,8 +2,8 @@
 // arrays so moving to the journal never spends (or refunds) historical leaves.
 export const KEY = 'lq2';
 export const BACKUP = 'lq2.before-journal';
-export const TYPES = ['Writing', 'Editing', 'Planning', 'Research'];
-export const DEFAULT_RATE = 10;
+export const TIMED_TYPES = ['Editing', 'Planning', 'Research'];
+export const TYPES = ['Writing', ...TIMED_TYPES];
 export const COST = {plant: 20, rug: 35, lamp: 45, shelf: 70, cat: 90, desk: 110, art: 55, curtain: 60};
 export const RANKS = [
   [100, 'First Quill'], [1000, 'Ink Sprout'], [5000, 'Story Gardener'],
@@ -102,13 +102,15 @@ export function activeLogs(s) {
   return s.logs.filter(log => !log.archived && log.projectId === s.activeId);
 }
 
-// Recalculate from the sessions, never add time credit to the word count.
-// A project can change its rate without changing rewards or garden growth.
+// The word target measures draft length. Older saves can still contain a
+// conversion rate, which is intentionally ignored. Time goals are in minutes.
 export function progress(project, data) {
-  const rate = project.rate ?? DEFAULT_RATE;
-  const credit = data.minutes * rate;
-  const points = data.Writing + credit;
-  return {rate, credit, points, percent: 100 * points / project.goal};
+  return {
+    wordPercent: 100 * data.Writing / project.goal,
+    time: TIMED_TYPES.map(type => ({
+      type, logged: data[type], target: project.timeGoals?.[type] ?? 0
+    }))
+  };
 }
 
 export function selectProject(s, id) {
@@ -117,9 +119,9 @@ export function selectProject(s, id) {
   Object.assign(s, {title, goal});
 }
 
-export function newProject(s, title, goal, rate = DEFAULT_RATE) {
+export function newProject(s, title, goal) {
   const id = crypto.randomUUID();
-  s.projects.push({id, title, goal, rate});
+  s.projects.push({id, title, goal});
   selectProject(s, id);
 }
 
@@ -154,7 +156,8 @@ function validBook(b) {
 
 function validProject(p) {
   return p && nonempty(p.id) && nonempty(p.title) && integer(p.goal, 1)
-    && optional(p.rate, n => integer(n, 0, 100));
+    && optional(p.timeGoals, goals => goals && typeof goals === 'object' && !Array.isArray(goals)
+      && Object.entries(goals).every(([type, n]) => TIMED_TYPES.includes(type) && integer(n, 1)));
 }
 
 export function readJournal(raw) {

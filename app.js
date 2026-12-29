@@ -1,8 +1,8 @@
 import {
-  KEY, TYPES, STAGES, DEFAULT_RATE, activeLogs, current, dayKey, finish, garden, newProject, persist,
+  KEY, TYPES, TIMED_TYPES, STAGES, activeLogs, current, dayKey, finish, garden, newProject, persist,
   progress, readJournal, rewardFor, selectProject, sessionDay, totals, validDay
-} from './model.js?v=4';
-import {views, action, covers, cover, dateLabel, stats} from './views.js?v=4';
+} from './model.js?v=5';
+import {views, action, covers, cover, dateLabel, stats, projectProgress, timeGoalFields} from './views.js?v=5';
 import {escape, num, leaves, minutes, words, percent} from './format.js';
 import {icon} from './icons.js?v=4';
 import {bindThesaurus} from './thesaurus.js';
@@ -144,18 +144,23 @@ function logSession() {
     const grown = after.stage > before.stage;
     const flower = after.specimens.find((p, i) => p.earned && !before.specimens[i].earned);
     const data = totals(activeLogs(next));
-    const {points, rate} = progress(current(next), data);
-    const delta = writing ? n : n * rate;
-    const reached = points - delta < state.goal && points >= state.goal;
-    const wordGoal = writing && data.Writing - n < state.goal && data.Writing >= state.goal;
+    const target = writing ? state.goal : current(next).timeGoals?.[type];
+    const reached = target && data[type] - n < target && data[type] >= target;
     const messages = [
-      wordGoal ? 'Word goal reached!' : reached && 'Project goal reached!',
+      reached && (writing ? 'Word goal reached!' : type + ' time goal reached!'),
       grown && `Wild rose · ${STAGES[after.stage].name}`,
       flower && `${flower.name} collected`, before.rank !== after.rank && after.rank
     ].filter(Boolean);
-    const gain = delta ? ' · +' + percent(100 * delta / state.goal) + ' of goal' : '';
-    const summary = `${writing ? words(n) : minutes(n) + ' ' + type.toLowerCase()}${gain} · +${leaves(reward)}`;
-    if (!commit(next, [messages.join(' · ') || 'Session saved', summary].join(' — '))) return;
+    let summary;
+    if (writing) {
+      const {wordPercent} = progress(current(next), data);
+      summary = `${words(n)} · ${percent(wordPercent)} of word goal`;
+    } else {
+      const total = minutes(data[type]);
+      summary = reached ? total + ' total' :
+        `${type} · +${minutes(n)} · ${total}${target ? ' of ' + minutes(target) : ' total'}`;
+    }
+    if (!commit(next, `${messages.join(' · ') || 'Session saved'} — ${summary} · +${leaves(reward)}`)) return;
     if (grown) $('.plate')?.classList.add('unfold');
     chime();
   }, 'Save session');
@@ -173,47 +178,45 @@ function manuscripts() {
   modal('My manuscripts', `<div class="projects">${state.projects.map((p, i) => {
     const data = totals(state.logs.filter(l => l.projectId === p.id && !l.archived));
     return `<button type="button" data-action="switch" data-index="${i}">
-      <span>${escape(p.title)}<small>${num(data.Writing)} / ${words(p.goal)} · ${escape(percent(progress(p, data).percent))} of goal</small></span>
+      <span>${escape(p.title)}<small>${num(data.Writing)} / ${words(p.goal)} · ${escape(percent(progress(p, data).wordPercent))} of word goal</small></span>
       ${icon(p.id === state.activeId ? 'check' : 'right')}</button>`;
   }).join('')}</div>
     <button type="button" class="primary" data-action="new">${icon('plus')}New manuscript</button>`);
 }
 
 function showGoal() {
-  const data = totals(activeLogs(state));
-  const {rate, points, percent: pct} = progress(current(state), data);
-  modal('Goal breakdown', `
-    <p>${escape(state.title)}</p>
-    <h3>${escape(percent(pct))} of your goal</h3>
-    <p>${num(points)} of ${num(state.goal)} points</p>
-    <dl class="breakdown">${TYPES.map(type => {
-      const writing = type === 'Writing';
-      const amount = data[type];
-      return `<div class="row"><dt>${icon(type.toLowerCase(), 17)}${type}</dt>
-        <dd>${writing ? words(amount) : minutes(amount)} · ${escape(percent(amount * (writing ? 1 : rate) * 100 / state.goal))}</dd></div>`;
-    }).join('')}</dl>
-    <p>Each word earns one point. ${rate ? `Each minute of editing, planning or research earns ${rate} ${rate === 1 ? 'point' : 'points'}. Your word count stays separate.` :
-      'Only words count towards this goal. Time still grows your garden.'}</p>
-    <button class="link" type="button" data-action="edit">Adjust goal ${icon('arrow', 16)}</button>`);
+  modal('Manuscript progress', projectProgress(state));
 }
 
-function editProject(create) {
-  modal(create ? 'New manuscript' : 'Edit manuscript', `
-    <label>Manuscript title<input name="title" required value="${create ? '' : escape(state.title)}" autofocus></label>
+function editProject(create, goalsOnly = false) {
+  const targets = create ? undefined : current(state).timeGoals;
+  modal(goalsOnly ? 'Edit goals' : create ? 'New manuscript' : 'Edit manuscript', `
+    ${goalsOnly ? `<p class="subtitle">${escape(state.title)}</p>` :
+      `<label>Manuscript title<input name="title" required value="${create ? '' : escape(state.title)}" autofocus></label>`}
     <label>Word goal<input name="goal" type="number" min="1" step="1" max="9007199254740991" inputmode="numeric" required value="${create ? 80000 : state.goal}"></label>
-    <label>Goal points per minute<input name="rate" type="number" min="0" max="100" step="1" inputmode="numeric" required aria-describedby="rate-help" value="${create ? DEFAULT_RATE : current(state).rate ?? DEFAULT_RATE}"></label>
-    <p id="rate-help">One word earns one point. Set how much each minute of editing, planning or research adds to the bar for this manuscript, including past sessions. Choose 0 for words only.</p>
-    ${create ? '' : '<button type="button" class="link" data-action="finish">Finish manuscript ' + icon('arrow', 16) + '</button>'}`,
-  ({title, goal, rate}) => {
+    ${timeGoalFields(targets, goalsOnly || !!targets)}
+    ${create || goalsOnly ? '' : '<button type="button" class="link" data-action="finish">Finish manuscript ' + icon('arrow', 16) + '</button>'}`,
+  form => {
     const next = structuredClone(state);
-    title = title.trim();
+    const title = goalsOnly ? state.title : form.title.trim();
+    const goal = Number(form.goal);
     if (!title) return error('Give this manuscript a title.');
-    if (create) newProject(next, title, Number(goal), Number(rate));
+    if (create) newProject(next, title, goal);
     else {
-      Object.assign(current(next), {title, goal: Number(goal), rate: Number(rate)});
+      Object.assign(current(next), {title, goal});
       selectProject(next, next.activeId);
     }
-    if (commit(next, create ? 'New manuscript started.' : 'Manuscript updated.') && create) location.hash = 'home';
+    const timeGoals = {};
+    for (const type of TIMED_TYPES) {
+      const total = Number(form[type + 'Hours']) * 60 + Number(form[type + 'Minutes']);
+      if (!Number.isSafeInteger(total) || total < 0) return error('Check the time goal for ' + type.toLowerCase() + '.');
+      if (total) timeGoals[type] = total;
+    }
+    if (Object.keys(timeGoals).length) current(next).timeGoals = timeGoals;
+    else delete current(next).timeGoals;
+    if (!commit(next, create ? 'New manuscript started.' : 'Manuscript updated.')) return;
+    if (create) location.hash = 'home';
+    if (goalsOnly) showGoal();
   }, create ? 'Start manuscript' : 'Save changes');
 }
 
@@ -314,7 +317,8 @@ function showPlant(p) {
 }
 
 const actions = {
-  log: logSession, goal: showGoal, settings: () => settings(false), weekly: () => settings(true),
+  log: logSession, goal: showGoal, goals: () => editProject(false, true),
+  settings: () => settings(false), weekly: () => settings(true),
   new: () => editProject(true), edit: () => editProject(false), projects: manuscripts,
   close: () => dialog.close(), finish: finishProject, book: i => showBook(i), session: showSession,
   stage: i => showPlant(STAGES[i]), specimen: i => showPlant(garden(state).specimens[i]),

@@ -1,4 +1,4 @@
-import {RANKS, STAGES, TYPES, activeLogs, calendar, current, dayKey, progress, sessionDay, totals} from './model.js?v=4';
+import {RANKS, STAGES, TIMED_TYPES, TYPES, activeLogs, calendar, current, dayKey, progress, sessionDay, totals} from './model.js?v=5';
 import {icon, divider} from './icons.js?v=4';
 import {thesaurus} from './thesaurus.js';
 import {escape, num, words, minutes, percent} from './format.js';
@@ -54,24 +54,75 @@ function thisWeek(s) {
   </section>`;
 }
 
+function wordBar(count, goal) {
+  return `<progress aria-label="Word goal" aria-valuetext="${num(count)} of ${words(goal)}"
+    value="${Math.min(count, goal)}" max="${goal}"></progress>`;
+}
+
+function timeSummary(time) {
+  const tracked = time.filter(({logged, target}) => logged || target);
+  if (!tracked.length) return '';
+  return `<button class="time-summary" data-action="goal" title="View time logged">
+    ${tracked.map(({type, logged, target}) =>
+      `<span>${icon(type.toLowerCase(), 15)}${type} <strong>${minutes(logged)}${target ? ' / ' + minutes(target) : ''}</strong>
+        ${target && logged >= target ? icon('check', 15) + '<span class="sr">Goal met</span>' : ''}</span>`
+    ).join('')}
+  </button>`;
+}
+
+export function projectProgress(s) {
+  const logs = activeLogs(s);
+  const data = totals(logs);
+  const {wordPercent, time} = progress(current(s), data);
+  const remaining = s.goal - data.Writing;
+  return `<p class="subtitle">${escape(s.title)}</p>
+    <div class="row goal-section"><h3>Word goal</h3><strong>${escape(percent(wordPercent))}</strong></div>
+    ${wordBar(data.Writing, s.goal)}
+    <p class="word-caption">${num(data.Writing)} of ${words(s.goal)} · ${remaining > 0 ? num(remaining) + ' to go' : 'Goal met'}</p>
+    <div class="row goal-section"><h3>Time logged</h3><strong>${minutes(data.minutes)}</strong></div>
+    <dl class="breakdown">${time.map(({type, logged, target}) => {
+      const sessions = logs.filter(l => l.type === type).length;
+      const duration = minutes(logged) + (target ? ' of ' + minutes(target) : '');
+      const met = target && logged >= target;
+      return `<div>
+        <dt>${icon(type.toLowerCase(), 17)}${type}</dt>
+        <dd>${duration}</dd>
+        <dd class="session-total">${sessions} ${sessions === 1 ? 'session' : 'sessions'}${met ? ' · Goal met' : ''}</dd>
+        ${target ? `<dd class="time-meter"><progress aria-label="${type} time goal" aria-valuetext="${duration}"
+          value="${Math.min(logged, target)}" max="${target}"></progress></dd>` : ''}
+      </div>`;
+    }).join('')}</dl>
+    <button class="link" type="button" data-action="goals">${icon('edit', 16)} Edit goals</button>`;
+}
+
+export function timeGoalFields(goals = {}, expanded = false) {
+  return `<details class="time-settings" ${expanded ? 'open' : ''}>
+    <summary>Time goals <small>(optional)</small></summary>
+    <p>Set a target for each activity on this manuscript. Leave both boxes blank to track time without a target.</p>
+    <div class="time-inputs">
+      <span></span><small>Hours</small><small>Minutes</small>
+      ${TIMED_TYPES.map(type => {
+        const value = goals[type] ?? 0;
+        return `<span>${type}</span>
+          <input type="number" inputmode="numeric" min="0" step="1" aria-label="${type} hours" name="${type}Hours" placeholder="0" value="${Math.floor(value / 60) || ''}">
+          <input type="number" inputmode="numeric" min="0" max="59" step="1" aria-label="${type} minutes" name="${type}Minutes" placeholder="0" value="${value % 60 || ''}">`;
+      }).join('')}
+    </div>
+  </details>`;
+}
+
 function home(s, {stage}) {
   const data = totals(activeLogs(s));
-  const {points, credit, percent: pct} = progress(current(s), data);
-  const writtenWidth = 100 * data.Writing / Math.max(s.goal, points);
-  const timed = TYPES.slice(1).filter(type => data[type] > 0);
-  const effort = timed.length === 1 ? timed[0].toLowerCase() : 'across ' + timed.length + ' activities';
+  const {wordPercent, time} = progress(current(s), data);
   const plant = STAGES[stage];
   return `<section class="hero">
     <div class="manuscript">
       <button class="eyebrow" data-action="projects">${icon('book', 17)}Current manuscript ${icon('down', 14)}</button>
       <div class="title"><h1>${escape(s.title)}</h1>${action('edit', 'Edit manuscript', 'edit', 19)}</div>
       <div class="row count"><span><strong>${num(data.Writing)}</strong> <span class="slash">/</span> ${words(s.goal)}</span>
-        <button class="percent" data-action="goal" title="View goal breakdown">Goal ${escape(percent(pct))} ${icon('info', 16)}</button></div>
-      <div class="meter">
-        <progress aria-label="Manuscript goal" aria-valuetext="${escape(percent(pct))} of goal, ${words(data.Writing)} and ${num(credit)} points from time" value="${Math.min(points, s.goal)}" max="${s.goal}"></progress>
-        <span style="width:${writtenWidth}%"></span>
-      </div>
-      ${credit ? `<p class="credit">${minutes(data.minutes)} ${effort} · +${escape(percent(100 * credit / s.goal))} of goal</p>` : ''}
+        <button class="percent" data-action="goal" aria-label="${escape(percent(wordPercent))} of word goal. View progress" title="View manuscript progress">${escape(percent(wordPercent))} ${icon('info', 16)}</button></div>
+      <div class="meter">${wordBar(data.Writing, s.goal)}</div>
+      ${timeSummary(time)}
       ${logButton}
     </div>
     <a class="plate ${plant.image}" href="#garden">
@@ -108,7 +159,7 @@ function journal(s, {all}) {
     <section class="current">
       <div><button class="eyebrow" data-action="projects">Current manuscript ${icon('down', 14)}</button>
         <h2>${escape(s.title)}</h2>
-        <button class="link" data-action="goal">Goal ${escape(percent(goal.percent))} ${icon('info', 16)}</button>
+        <button class="link" data-action="goal">${escape(percent(goal.wordPercent))} of word goal ${icon('info', 16)}</button>
         <p>${num(project.Writing)} / ${words(s.goal)}${pace ? ' <span>' + words(pace) + ' per writing day</span>' : ''}</p></div>
       <div class="actions"><button class="plain" data-action="edit">Edit manuscript</button>
         <button class="secondary" data-action="finish">Finish manuscript</button></div>
@@ -129,11 +180,11 @@ function gardenView(s, {all, stage, growth, rank, specimens}) {
   return `<div class="page-title"><h1>Garden</h1></div>
     <section class="growth">
       <h2>Wild rose</h2>
-      <p>${next ? `${num(next.at - growth)} more words to ${next.name}. Each minute of editing, planning or research counts as ten words of growth.` : 'Your rose has reached maturity. Revisit any stage below.'}</p>
+      <p>${next ? `${num(next.at - growth)} more growth points to ${next.name}. Your rose earns one point per word and ten per minute of editing, planning or research.` : 'Your rose has reached maturity. Revisit any stage below.'}</p>
       <div class="plates">${STAGES.map((p, i) =>
         `<button data-action="stage" data-index="${i}" ${i > stage ? 'disabled' : ''}>
           <img alt="" src="./assets/${p.image}.webp">
-          <span>${p.name}</span><small>${i > stage ? icon('lock', 14) + ' ' + num(p.at) + ' words' : (i === stage ? 'Current stage' : 'Collected')}</small>
+          <span>${p.name}</span><small>${i > stage ? icon('lock', 14) + ' ' + num(p.at) + ' growth points' : (i === stage ? 'Current stage' : 'Collected')}</small>
         </button>`).join('')}</div>
     </section>
     ${divider}

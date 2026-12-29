@@ -126,10 +126,10 @@ async function run(width, height) {
   assert.equal((await read(page)).logs.length, 1);
   await page.keyboard.press('Escape');
   await log(page, 'Editing', 25, '2026-05-13');
-  assert.equal(await page.locator('progress').getAttribute('value'), '1250');
+  assert.equal(await page.locator('progress').getAttribute('value'), '1000');
   await log(page, 'Planning', 15, '2026-05-13');
   assert.equal(await text('.balance'), '99 leaves');
-  assert.equal(await page.locator('progress').getAttribute('value'), '1400');
+  assert.equal(await page.locator('progress').getAttribute('value'), '1000');
   assert.equal(await text('.count strong'), '1,000');
   assert.equal(await page.locator('.worked').count(), 2);
   await page.locator('.week .link').click();
@@ -168,7 +168,7 @@ async function run(width, height) {
   assert.ok(await page.locator('.plate.butterfly').isVisible());
   await page.locator('.eyebrow').click();
   await page.locator('.projects button').first().click();
-  assert.equal(await page.locator('progress').getAttribute('value'), '4800');
+  assert.equal(await page.locator('progress').getAttribute('value'), '4400');
   assert.equal(await text('.count strong'), '4,400');
   await nav('Journal');
   await page.selectOption('#period', 'project');
@@ -275,54 +275,125 @@ async function legacyAndErrors() {
   console.log('Passed legacy migration and recovery checks');
 }
 
+async function separateGoals(width, height) {
+  const page = await open(width, height);
+  const press = name => click(page, name);
+  const text = selector => page.locator(selector).innerText();
+  const title = 'Test story', goal = 50000;
+  const entry = (type, n, reward, date) => ({projectId:'original', type, n, reward, date});
+  const original = {
+    version:3, title, goal, night:true, activeId:'original',
+    projects:[{id:'original', title, goal, rate:10}],
+    logs:[entry('Writing', 17000, 850, '2026-05-13'), entry('Editing', 1200, 600, '2026-05-14'),
+      entry('Editing', 780, 390, '2026-05-15')]
+  };
+  await seed(page, JSON.stringify(original));
+  assert.deepEqual(await read(page), original);
+  assert.equal(await text('.percent'), '34%');
+  assert.equal(await page.locator('main progress').getAttribute('value'), '17000');
+  assert.equal(await page.locator('main progress').getAttribute('max'), '50000');
+  assert.match(await text('.time-summary'), /33h/);
+  await capture(page, 'word-goal');
+  await page.locator('.percent').click();
+  assert.match(await text('.word-caption'), /17,000 of 50,000 words · 33,000 to go/);
+  assert.match(await text('.breakdown'), /33h/);
+  assert.doesNotMatch(await text('dialog'), /points|73.6%/);
+  await capture(page, 'word-time');
+  await press('Edit goals');
+  await page.getByLabel('Editing hours').fill('40');
+  await press('Save changes');
+  await press('Close');
+  await page.reload();
+  assert.deepEqual((await read(page)).logs, original.logs);
+  await page.locator('.time-summary').click();
+  const editing = page.getByRole('progressbar', {name:'Editing time goal'});
+  assert.equal(await editing.getAttribute('value'), '1980');
+  assert.equal(await editing.getAttribute('max'), '2400');
+  await capture(page, 'editing-target');
+  await press('Close');
+  await page.locator('.eyebrow').click();
+  assert.match(await text('.projects'), /34% of word goal/);
+  await press('Close');
+  await navigate(page,'Journal');
+  assert.match(await text('.current'), /34% of word goal/);
+  await navigate(page,'Home');
+  await log(page,'Editing',420);
+  assert.match(await text('#notice'), /Editing time goal reached!/);
+  assert.equal(await text('.percent'), '34%');
+  await page.locator('.time-summary').click();
+  await press('Edit goals');
+  await page.getByLabel('Editing hours').fill('');
+  await press('Save changes');
+  assert.equal(await editing.count(), 0);
+  assert.match(await text('.breakdown'), /40h/);
+  await press('Close');
+  await log(page,'Writing',33000);
+  assert.match(await text('#notice'), /Word goal reached!/);
+  assert.equal(await text('.percent'), '100%');
+  await page.close();
+  console.log('Passed legacy word goal, time targets and separate milestones', width);
+}
+
 async function writersTools(width, height) {
   const page = await open(width, height);
   const requests = [];
   page.on('request', req => requests.push(req.url()));
   const text = selector => page.locator(selector).innerText();
-  const value = () => page.locator('progress').getAttribute('value');
+  const value = () => page.locator('main progress').getAttribute('value');
   const press = name => click(page, name);
-  const setRate = async rate => {
-    await press('Edit manuscript');
-    await page.fill('[name=rate]', String(rate));
-    await press('Save changes');
-  };
   await press('Edit manuscript');
   await page.fill('[name=title]', 'The Salt Garden');
   await page.fill('[name=goal]', '10000');
   await capture(page, 'edit-goal');
   await press('Save changes');
   await log(page, 'Research', 30);
-  assert.match(await text('#notice'), /3% of goal/);
-  assert.equal(await value(), '300');
+  assert.doesNotMatch(await text('#notice'), /%/);
+  assert.match(await text('#notice'), /Research · \+30 min · 30 min total/);
+  assert.equal(await value(), '0');
   assert.equal(await text('.count strong'), '0');
-  assert.equal(await text('.percent'), 'Goal 3%');
+  assert.equal(await text('.percent'), '0%');
   assert.equal(await page.locator('.worked').count(), 1);
   assert.equal(await text('.balance'), '45 leaves');
   await log(page, 'Writing', 3000);
   await log(page, 'Planning', 15);
   await log(page, 'Editing', 45);
   await page.reload();
-  assert.equal(await value(), '3900');
-  assert.equal(await text('.percent'), 'Goal 39%');
-  await capture(page, 'combined');
+  assert.equal(await value(), '3000');
+  assert.equal(await text('.percent'), '30%');
+  await capture(page, 'activities');
   await page.locator('.percent').click();
-  assert.match(await text('.breakdown'), /30 min · 3%/);
-  assert.match(await text('.breakdown'), /45 min · 4.5%/);
+  assert.match(await text('.breakdown'), /30 min/);
+  assert.match(await text('.breakdown'), /45 min/);
+  assert.doesNotMatch(await text('.breakdown'), /%/);
+  await press('Edit goals');
+  await page.getByLabel('Editing hours').fill('1');
+  await page.getByLabel('Editing minutes').fill('30');
+  await page.getByLabel('Research hours').fill('4');
+  await page.getByLabel('Research minutes').fill('60');
+  await press('Save changes');
+  assert.equal((await read(page)).projects[0].timeGoals, undefined);
+  await page.getByLabel('Research minutes').fill('30');
+  await capture(page, 'time-goals');
+  await press('Save changes');
+  assert.deepEqual((await read(page)).projects[0].timeGoals, {Editing:90, Research:270});
+  const meter = name => page.getByRole('progressbar', {name:name + ' time goal'});
+  assert.equal(await meter('Editing').getAttribute('value'), '45');
+  assert.equal(await meter('Editing').getAttribute('max'), '90');
+  assert.equal(await meter('Planning').count(), 0);
   await capture(page, 'breakdown');
   await press('Close');
-  await setRate(0);
-  assert.equal(await value(), '3000');
-  await setRate(101);
-  assert.equal((await read(page)).projects[0].rate, 0);
-  await press('Close');
-  await setRate(20);
   await page.reload();
-  assert.equal(await value(), '4800');
+  assert.equal(await value(), '3000');
   assert.equal(await text('.count strong'), '3,000');
   await log(page, 'Research', 260);
-  assert.match(await text('#notice'), /Project goal reached/);
+  assert.match(await text('#notice'), /Research time goal reached!/);
   assert.doesNotMatch(await text('#notice'), /Word goal reached/);
+  assert.equal(await text('.percent'), '30%');
+  await page.locator('.time-summary').click();
+  assert.match(await text('.breakdown'), /4h 50m of 4h 30m\s+2 sessions · Goal met/);
+  assert.equal(await meter('Research').getAttribute('value'), '270');
+  await press('Close');
+  await capture(page, 'time-met');
   await navigate(page, 'Journal');
   assert.match(await text('[data-period=all]'), /4h 50m/);
   await press('Finish manuscript');
@@ -336,6 +407,7 @@ async function writersTools(width, height) {
   await press('Close');
   await navigate(page,'Home');
   assert.equal(await value(), '0');
+  assert.equal(await page.locator('.time-summary').count(), 0);
   assert.ok(!requests.some(url => url.includes('/words/')));
 
   await navigate(page, 'Thesaurus');
@@ -396,7 +468,7 @@ async function writersTools(width, height) {
   await page.locator('.shelf [data-save=hushed]').click();
   assert.deepEqual((await read(page)).savedWords, []);
   await page.close();
-  console.log('Passed research, time credit, thesaurus search and bookmarks', width);
+  console.log('Passed separate time goals, thesaurus search and bookmarks', width);
 }
 
 
@@ -418,11 +490,36 @@ async function narrowLayouts() {
       }
     }
   }
+  await page.setViewportSize({width:320, height:640});
+  await navigate(page, 'Home');
+  await page.locator('.eyebrow').click();
+  await click(page, 'New manuscript');
+  await page.fill('[name=title]', 'A second draft');
+  await page.locator('.time-settings summary').click();
+  await page.getByLabel('Planning minutes').fill('45');
+  await page.getByLabel('Research hours').fill('12');
+  await page.getByLabel('Editing hours').fill('100');
+  await capture(page, 'new-time-goals');
+  await click(page, 'Start manuscript');
+  await page.waitForURL('**/#home');
+  await log(page, 'Planning', 45);
+  assert.match(await page.locator('#notice').innerText(), /Planning time goal reached!/);
+  assert.equal(await page.locator('.percent').innerText(), '0%');
+  await capture(page, 'time-only');
+  await page.locator('.time-summary').click();
+  assert.match(await page.locator('.breakdown').innerText(), /45 min of 45 min\s+1 session · Goal met/);
+  await capture(page, 'time-details');
+  await click(page, 'Close');
+  await page.locator('.eyebrow').click();
+  await page.locator('.projects button').first().click();
+  assert.equal(await page.locator('.time-summary').count(), 0);
   await page.close();
   console.log('Passed narrow layouts, long titles and over-goal counts');
 }
 
 try {
+  await separateGoals(390, 844);
+  await separateGoals(1280, 900);
   await writersTools(390, 844);
   await writersTools(1280, 900);
   await run(390, 844);

@@ -113,30 +113,45 @@ test('weekly goals use seven local calendar days, even across a year boundary', 
   assert.equal(days[6].Writing, 50);
 });
 
-test('time credits old and new sessions without inflating words or changing rewards', () => {
-  const s = readJournal(raw);
+test('17,000 words and 33 hours of editing remain 34% of a 50,000-word goal', () => {
+  const s = readJournal(null);
   const project = s.projects[0];
-  const initial = totals(activeLogs(s));
-  assert.equal(progress(project, initial).points, 390);
-  s.logs.push(log(30, 'Research'), log(15, 'Editing'));
-  const data = totals(activeLogs(s));
-  const balance = garden(s).balance;
-  const growth = garden(s).growth;
-  assert.equal(data.minutes, 48);
-  assert.equal(data.Writing, 360);
-  assert.equal(progress(project, data).points, 840);
-  project.rate = 0;
-  assert.equal(progress(project, data).points, 360);
-  project.rate = 25;
-  assert.equal(progress(project, data).points, 1560);
-  assert.equal(garden(s).balance, balance);
-  assert.equal(garden(s).growth, growth);
+  project.goal = s.goal = 50000;
+  project.rate = 10; // Legacy journals set a conversion rate.
+  s.logs.push(log(17000), log(1200, 'Editing'), log(780, 'Editing'));
+  const initial = progress(project, totals(activeLogs(s)));
+  assert.equal(initial.wordPercent, 34);
+  assert.deepEqual(initial.time, [
+    {type: 'Editing', logged: 1980, target: 0},
+    {type: 'Planning', logged: 0, target: 0},
+    {type: 'Research', logged: 0, target: 0}
+  ]);
+  s.logs.push(log(60, 'Planning'), log(45, 'Research'));
+  const before = garden(s);
+  project.rate = 100;
+  project.timeGoals = {Editing: 2400, Planning: 45, Research: 120};
+  const updated = progress(project, totals(activeLogs(s)));
+  assert.equal(updated.wordPercent, 34);
+  assert.deepEqual(updated.time, [
+    {type: 'Editing', logged: 1980, target: 2400},
+    {type: 'Planning', logged: 60, target: 45},
+    {type: 'Research', logged: 45, target: 120}
+  ]);
+  assert.equal(garden(s).balance, before.balance);
+  assert.equal(garden(s).growth, before.growth);
   newProject(s, 'An essay', 2000);
-  assert.equal(progress(s.projects[1], totals(activeLogs(s))).points, 0);
+  const empty = progress(s.projects[1], totals(activeLogs(s)));
+  assert.equal(empty.wordPercent, 0);
+  assert.ok(empty.time.every(item => !item.logged && !item.target));
   s.savedWords = ['glimmer', 'keen'];
   assert.deepEqual(readJournal(JSON.stringify(s)), s);
-  for (const rate of [-1, 1.1, 101, '10', null]) {
-    project.rate = rate;
+});
+
+test('only whole positive minutes for known activities are valid time goals', () => {
+  const s = readJournal(null);
+  for (const goals of [[], null, '20', {Writing: 1}, {Editing: -2}, {Research: 0},
+    {Planning: 1.5}, {Editing: '1'}, {Planning: Number.MAX_SAFE_INTEGER + 1}]) {
+    s.projects[0].timeGoals = goals;
     assert.throws(() => readJournal(JSON.stringify(s)));
   }
 });
