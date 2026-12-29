@@ -1,12 +1,13 @@
 import {
   KEY, TYPES, TIMED_TYPES, STAGES, activeLogs, calendar, current, dayKey, finish, garden, newProject, persist,
-  monthCalendar, progress, readJournal, rewardFor, selectProject, sessionDay, timeMilestone, totals, validDay
+  monthCalendar, pauseTimer, progress, readJournal, rewardFor, selectProject, sessionDay, timeMilestone, totals, validDay
 } from './model.js?v=6';
 import {views, action, covers, cover, dateLabel, stats, projectProgress, timeGoalFields} from './views.js?v=6';
 import {escape, num, leaves, minutes, words, percent} from './format.js';
 import {icon} from './icons.js?v=4';
 import {bindThesaurus} from './thesaurus.js';
 import {dailyRecord, flowers, milestoneRecord, monthView, stamp as flowerStamp} from './activity.js?v=6';
+import {clockText, displayTimer, timerView} from './stopwatch.js?v=6';
 
 const $ = selector => document.querySelector(selector);
 const main = $('main');
@@ -32,6 +33,7 @@ function render() {
   $('.utilities').innerHTML = `<a class="balance" href="#garden" aria-label="${leaves(growth.balance)}, view garden">
     ${icon('leaf', 19)}${leaves(growth.balance)}</a>${action('settings', 'Settings', 'settings', 22)}`;
   main.innerHTML = views[page](state, growth, selectedMonth);
+  displayTimer(current(state));
   if (page === 'thesaurus') bindThesaurus(main, state.savedWords ?? [], savedWords =>
     save({...state, savedWords}), notify);
   document.title = `${page[0].toUpperCase() + page.slice(1)} · LilQuill`;
@@ -127,14 +129,53 @@ function chime() {
   } catch { /* Audio support is optional. */ }
 }
 
-function logSession(initialDate = dayKey()) {
-  modal('Log session', `<p class="subtitle">${escape(state.title)}</p>
-    <fieldset class="types"><legend class="sr">Activity</legend>${TYPES.map(type =>
+function showTimer() {
+  const project = current(state);
+  modal(project.timer.type + ' timer', timerView(project));
+}
+
+function startTimer() {
+  const form = new FormData($('dialog form'));
+  const type = form.get('type');
+  if (current(state).timer || !TIMED_TYPES.includes(type) || form.get('amount') || form.get('date') !== dayKey()) return;
+  const next = structuredClone(state);
+  current(next).timer = {type, day:dayKey(), startedAt:Date.now(), elapsedMs:0, note:form.get('note')};
+  if (commit(next)) showTimer();
+}
+
+function toggleTimer(review = false) {
+  const next = structuredClone(state);
+  const timer = current(next).timer;
+  if (review || timer.startedAt !== null) pauseTimer(timer);
+  else timer.startedAt = Date.now();
+  if (!commit(next)) return;
+  if (review) logSession(timer.day, timer);
+  else showTimer();
+}
+
+function discardTimer() {
+  modal('Discard timer?', `<p>This clears the ${current(state).timer.type.toLowerCase()} timer and its unsaved note. Your recorded sessions will stay in the journal.</p>
+    <button type="button" class="plain" data-action="timer">Keep timer</button>`,
+  () => {
+    const next = structuredClone(state);
+    delete current(next).timer;
+    commit(next, 'Timer discarded.');
+  }, 'Discard timer');
+}
+
+function logSession(initialDate = dayKey(), timer) {
+  const choices = `<fieldset class="types"><legend class="sr">Activity</legend>${TYPES.map(type =>
       `<label><input type="radio" name="type" value="${type}" ${type === 'Writing' ? 'checked' : ''}>
-        <span>${icon(type.toLowerCase(), 17)}${type}</span></label>`).join('')}</fieldset>
-    <label><span id="unit">Words written</span><input name="amount" id="amount" type="number" min="1" max="100000" step="1" inputmode="numeric" required autofocus></label>
+        <span>${icon(type.toLowerCase(), 17)}${type}</span></label>`).join('')}</fieldset>`;
+  modal(timer ? 'Review ' + timer.type.toLowerCase() : 'Log session', `<p class="subtitle">${escape(state.title)}</p>
+    ${timer ? `<input type="hidden" name="type" value="${timer.type}">
+      <p>Timer paused at ${clockText(timer)}. Check the whole minutes before saving.</p>` : choices}
+    <div class="amount-label"><label id="unit" for="amount">Words written</label>
+      <button type="button" class="link" hidden data-action="startTimer">Start timer</button>
+    </div>
+    <input name="amount" id="amount" type="number" min="1" max="100000" step="1" inputmode="numeric" required autofocus>
     <label>Session date<input name="date" type="date" required max="${dayKey()}" value="${initialDate}"></label>
-    <label>Note <small>(optional)</small><textarea name="note" rows="2" maxlength="1000" placeholder="Where did you leave off?"></textarea></label>`,
+    <label>Note <small>(optional)</small><textarea name="note" rows="2" maxlength="1000" placeholder="Where did you leave off?">${escape(timer?.note)}</textarea></label>`,
   ({type, amount, date, note}) => {
     const n = Number(amount);
     const writing = type === 'Writing';
@@ -144,6 +185,7 @@ function logSession(initialDate = dayKey()) {
     if (!validDay(date) || date > dayKey()) return error('Choose today or a past date.');
     const before = garden(state);
     const next = structuredClone(state);
+    if (timer) delete current(next).timer;
     const stamp = date === dayKey() ? new Date() : new Date(date + 'T12:00:00');
     const reward = rewardFor(type, n);
     next.logs.push({n, type, reward, projectId: state.activeId, date: stamp.toLocaleDateString(),
@@ -183,16 +225,33 @@ function logSession(initialDate = dayKey()) {
     if (grown) $('.plate')?.classList.add('unfold');
     chime();
   }, 'Save session');
-  $('.types').onchange = event => {
-    const writing = event.target.value === 'Writing';
+  const setUnit = type => {
+    const writing = type === 'Writing';
     $('#unit').textContent = writing ? 'Words written' : 'Minutes spent ' +
-      (event.target.value === 'Research' ? 'researching' : event.target.value.toLowerCase());
+      (type === 'Research' ? 'researching' : type.toLowerCase());
     $('#amount').max = writing ? 100000 : 1440;
     $('dialog textarea').placeholder = {
       Writing: 'Where did you leave off?', Editing: 'Which passage did you refine?',
       Planning: 'What did you decide?', Research: 'What did you discover?'
-    }[event.target.value];
+    }[type];
+  };
+  if (timer) {
+    setUnit(timer.type);
+    if (timer.elapsedMs >= 60000 && timer.elapsedMs <= 86400000) {
+      $('#amount').value = Math.round(timer.elapsedMs / 60000);
+    }
+    return;
+  }
+  const updateStart = () => {
+    const canStart = !current(state).timer && $('dialog input:checked').value !== 'Writing'
+      && $('dialog input[type=date]').value === dayKey() && !$('#amount').value;
+    $('[data-action=startTimer]').hidden = !canStart;
+  };
+  $('dialog form').oninput = updateStart;
+  $('.types').onchange = event => {
+    setUnit(event.target.value);
     $('#amount').value = '';
+    updateStart();
     $('#amount').focus();
   };
 }
@@ -201,7 +260,8 @@ function manuscripts() {
   modal('My manuscripts', `<div class="projects">${state.projects.map((p, i) => {
     const data = totals(state.logs.filter(l => l.projectId === p.id && !l.archived));
     return `<button type="button" data-action="switch" data-index="${i}">
-      <span>${escape(p.title)}<small>${num(data.Writing)} / ${words(p.goal)} · ${escape(percent(progress(p, data).wordPercent))} of word goal</small></span>
+      <span>${escape(p.title)}<small>${num(data.Writing)} / ${words(p.goal)} · ${escape(percent(progress(p, data).wordPercent))} of word goal</small>
+        ${p.timer ? `<small>${p.timer.type} timer ${p.timer.startedAt === null ? 'paused' : 'running'}</small>` : ''}</span>
       ${icon(p.id === state.activeId ? 'check' : 'right')}</button>`;
   }).join('')}</div>
     <button type="button" class="primary" data-action="new">${icon('plus')}New manuscript</button>`);
@@ -244,6 +304,11 @@ function editProject(create, goalsOnly = false) {
 }
 
 function finishProject() {
+  if (current(state).timer) {
+    modal('Your session timer', `<p>Save or discard the timed session before adding this manuscript to your library.</p>
+      <button type="button" class="primary" data-action="timer">Open timer</button>`);
+    return;
+  }
   const data = activeLogs(state);
   if (!data.length) {
     modal('Finish manuscript', `<p>Log a session for “${escape(state.title)}” before adding it to your library.</p>
@@ -356,6 +421,7 @@ function showDay(key) {
 }
 
 const actions = {
+  timer: showTimer, startTimer, toggleTimer: () => toggleTimer(), reviewTimer: () => toggleTimer(true), discardTimer,
   dismiss: () => { notice.textContent = ''; },
   log: (_, button) => logSession(button.dataset.day),
   day: (_, button) => showDay(button.dataset.day), month: moveMonth,
@@ -399,5 +465,6 @@ window.addEventListener('storage', event => {
 });
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden && renderedDay !== dayKey() && !dialog.open) render();
+  else if (state) displayTimer(current(state));
 });
 load();

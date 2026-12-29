@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {
-  BACKUP, KEY, activeLogs, calendar, dayKey, finish, garden, newProject,
+  BACKUP, KEY, activeLogs, calendar, dayKey, elapsed, finish, garden, newProject, pauseTimer,
   milestoneDates, monthCalendar, persist, progress, readJournal, rewardFor, timeMilestone, totals, validDay, weekOf
 } from '../model.js';
 
@@ -143,6 +143,25 @@ test('time milestones award the highest crossed mark once and follow backdated e
   assert.deepEqual([...milestoneDates(entries,[15,30,60,120])],
     [[15,'2026-03-28'],[30,'2026-04-04'],[60,'2026-04-04']]);
   assert.equal(milestoneDates([...entries, log(1,'Editing')],[15]).size,0);
+});
+
+test('the timer stays separate from logs and rewards until a session is saved', () => {
+  const s = readJournal(null);
+  const project = s.projects[0];
+  const timer = {type:'Research', startedAt:1000, elapsedMs:2000, day:'2026-05-01', note:'Reference'};
+  const initial = garden(s);
+  project.timer = timer;
+  assert.equal(elapsed(timer,0),2000);
+  assert.equal(elapsed(timer,9000),10000);
+  pauseTimer(timer,9000);
+  assert.equal(elapsed(timer,300000),10000);
+  assert.deepEqual(readJournal(JSON.stringify(s)),s);
+  assert.deepEqual(garden(s),initial);
+  assert.throws(() => finish(s, {}), /timer/);
+  for (const invalid of [{type:'Writing'}, {elapsedMs:-2}, {day:'2026-13-33'}, {note:false}, {startedAt:'soon'}]) {
+    project.timer = {...timer, ...invalid};
+    assert.throws(() => readJournal(JSON.stringify(s)));
+  }
 });
 
 test('17,000 words and 33 hours of editing remain 34% of a 50,000-word goal', () => {

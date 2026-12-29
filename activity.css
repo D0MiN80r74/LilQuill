@@ -182,3 +182,22 @@
 }
 .imprint .icon { pointer-events: auto }
 .imprint .icon { margin-right: -12px; flex-shrink: 0 }
+
+/* The stopwatch only appears while timing an activity. */
+#timing:not(:empty) { display: flex; justify-content: center; background: var(--wash) }
+[data-clock] { font-variant-numeric: tabular-nums }
+.amount-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 6px;
+  gap: 6px;
+  min-height: 44px;
+}
+.amount-label .link { font-size: .87rem; white-space: nowrap; text-decoration: underline; text-underline-offset: 3px }
+#amount { margin-top: 0 }
+.stopwatch { text-align: center }
+.stopwatch img { width: 108px; margin: 20px auto 10px }
+.stopwatch [role=timer] { font: 450 2.65rem/1.2 var(--serif); font-variant-numeric: tabular-nums }
+.stopwatch .secondary { width: 100%; margin-top: 9px }
+.stopwatch .primary, .stopwatch .link { margin-top: 12px }

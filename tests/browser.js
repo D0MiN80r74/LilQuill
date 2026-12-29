@@ -472,6 +472,95 @@ async function writersTools(width, height) {
 }
 
 
+async function stopwatch(width, height) {
+  const page = await open(width, height);
+  const press = name => click(page, name);
+  const text = selector => page.locator(selector).innerText();
+  const time = date => page.clock.setFixedTime(new Date(date));
+  await time('2026-05-15T22:50:00Z'); // 23:50 in London
+  await press('Log session');
+  assert.equal(await button(page,'Start timer').count(), 0);
+  await page.locator('.types label').filter({hasText:'Editing'}).click();
+  await page.fill('input[type=date]', '2026-05-14');
+  assert.equal(await button(page,'Start timer').count(), 0);
+  await page.fill('input[type=date]', '2026-05-15');
+  await page.fill('#amount','11');
+  assert.equal(await button(page,'Start timer').count(), 0);
+  await page.fill('#amount','');
+  await page.fill('textarea','Tighten the last scene.');
+  await capture(page, 'timer-start');
+  await press('Start timer');
+  assert.equal(await text('[role=timer]'),'00:00:00');
+  assert.equal((await read(page)).logs.length,0);
+  await time('2026-05-15T23:03:00Z');
+  await page.reload();
+  assert.match(await text('#timing'), /00:13:00/);
+  await page.locator('#timing button').click();
+  await capture(page,'timer');
+  await press('Pause timer');
+  await time('2026-05-15T23:08:00Z');
+  await press('Close');
+  await page.locator('.eyebrow').click();
+  await press('New manuscript');
+  await page.fill('[name=title]','A different book');
+  await press('Start manuscript');
+  assert.equal(await text('#timing'),'');
+  await page.locator('.eyebrow').click();
+  assert.match(await text('.projects'),/Editing timer paused/);
+  await page.locator('.projects button').first().click();
+  assert.match(await text('#timing'),/00:13:00/);
+  await navigate(page,'Journal');
+  await press('Finish manuscript');
+  await press('Open timer');
+  await press('Resume timer');
+  await time('2026-05-15T23:10:40Z');
+  await press('Review session');
+  assert.equal(await page.inputValue('#amount'), '16');
+  assert.equal(await page.inputValue('input[type=date]'),'2026-05-15');
+  assert.equal(await page.inputValue('textarea'),'Tighten the last scene.');
+  await capture(page,'timer-review');
+  await page.evaluate(() => { Storage.prototype.setItem = () => { throw new DOMException('Full','QuotaExceededError'); }; });
+  await press('Save session');
+  assert.match(await text('dialog [role=alert]'), /Couldn’t save/);
+  const retry = await read(page);
+  assert.equal(retry.logs.length,0);
+  assert.equal(retry.projects[0].timer.elapsedMs,940000);
+  assert.equal(retry.projects[0].timer.startedAt,null);
+  await page.reload();
+  await page.locator('#timing button').click();
+  await press('Review session');
+  await page.fill('#amount','15');
+  await press('Save session');
+  assert.equal(await text('#timing'),'');
+  assert.match(await text('#notice'),/Editing milestone · 15 min/);
+  assert.equal(await text('.balance'),'37 leaves');
+  const saved = await read(page);
+  assert.equal(saved.projects[0].timer,undefined);
+  assert.equal(saved.logs.length,1);
+  assert.equal(saved.logs[0].day,'2026-05-15');
+  assert.equal(saved.logs[0].n,15);
+  assert.equal(saved.logs[0].type,'Editing');
+  assert.equal(saved.logs[0].projectId,saved.projects[0].id);
+  assert.equal(await text('.note-preview'),'Tighten the last scene.');
+  await press('Dismiss celebration');
+  await navigate(page,'Home');
+  assert.equal(await text('.percent'),'0%');
+  await press('Log session');
+  await page.locator('.types label').filter({hasText:'Research'}).click();
+  await press('Start timer');
+  await press('Review session');
+  assert.equal(await page.inputValue('#amount'),'');
+  await press('Close');
+  await page.locator('#timing button').click();
+  await press('Discard timer');
+  await press('Keep timer');
+  await press('Discard timer');
+  await press('Discard timer');
+  assert.deepEqual(await read(page),saved);
+  await page.close();
+  console.log('Passed stopwatch, midnight, review, recovery, project switching and discard',width);
+}
+
 async function flowerCalendar(width, height) {
   const page = await open(width, height);
   const press = name => click(page,name);
@@ -616,6 +705,8 @@ async function narrowLayouts() {
 }
 
 try {
+  await stopwatch(390, 844);
+  await stopwatch(1280, 900);
   await flowerCalendar(390, 844);
   await flowerCalendar(1280, 900);
   await separateGoals(390, 844);

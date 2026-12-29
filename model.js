@@ -107,6 +107,17 @@ export function rewardFor(type, n) {
   return Math.max(1, Math.floor(n / (type === 'Writing' ? 20 : 2)));
 }
 
+// Count real elapsed time across background tabs and reloads. The interval
+// in the UI only repaints the clock. A paused timer has no start timestamp.
+export function elapsed(timer, now = Date.now()) {
+  return timer.elapsedMs + (timer.startedAt === null ? 0 : Math.max(0, now - timer.startedAt));
+}
+
+export function pauseTimer(timer, now = Date.now()) {
+  timer.elapsedMs = elapsed(timer, now);
+  timer.startedAt = null;
+}
+
 export function totals(logs) {
   const result = {Writing: 0, Editing: 0, Planning: 0, Research: 0, sessions: logs.length, leaves: 0, best: 0};
   for (const log of logs) {
@@ -165,6 +176,7 @@ export function newProject(s, title, goal) {
 }
 
 export function finish(s, details) {
+  if (current(s).timer) throw Error('Save or discard the timer before finishing this manuscript.');
   const logs = activeLogs(s);
   if (!logs.length) throw Error('Record your first session before finishing this manuscript.');
   const stats = totals(logs);
@@ -195,6 +207,9 @@ function validBook(b) {
 
 function validProject(p) {
   return p && nonempty(p.id) && nonempty(p.title) && integer(p.goal, 1)
+    && optional(p.timer, t => t && TIMED_TYPES.includes(t.type) && validDay(t.day)
+      && string(t.note) && t.note.length <= 1000 && integer(t.elapsedMs)
+      && (t.startedAt === null || integer(t.startedAt, 0, 8640000000000000)))
     && optional(p.timeGoals, goals => goals && typeof goals === 'object' && !Array.isArray(goals)
       && Object.entries(goals).every(([type, n]) => TIMED_TYPES.includes(type) && integer(n, 1)));
 }
