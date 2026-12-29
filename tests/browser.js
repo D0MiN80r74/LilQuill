@@ -516,6 +516,12 @@ async function writersTools(width, height) {
   await search('sitting quietly');
   await page.locator('.entries [data-lookup=quietly]').click();
   await page.getByRole('heading',{name:'quietly', exact:true}).waitFor();
+  await search('smell of rain');
+  await page.locator('.entries [data-lookup=petrichor]').click();
+  await page.getByRole('heading',{name:'petrichor',exact:true}).waitFor();
+  assert.match(await text('.sense'),/scent of damp earth/);
+  await page.locator('[data-return]').click();
+  await capture(page,'rain');
   await search('walked slowly');
   await page.locator('.entries [data-copy=trudged]').first().waitFor();
   await capture(page, 'slowly');

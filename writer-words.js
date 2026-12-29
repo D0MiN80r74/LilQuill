@@ -391,6 +391,14 @@ n|A short silence in conversation|pause,lull,break
 n*|An outline against the light|silhouette,outline,profile,shadow
 n|A fleeting instant|moment,instant,heartbeat,split second
 n*|A sudden sharp sound|crack,snap,report,pop
+p|A generous quantity|plenty of,an abundance of,lots of,a lot of
+n|A barely noticeable amount|a trace,a hint,a touch,a tiny amount
+n*|A small part of the whole|a fraction,a small amount,a little bit
+n|The earthy smell of rain on dry ground|petrichor,the scent of damp earth,the smell of rain-soaked soil
+r|By small degrees|inch by inch,bit by bit,little by little,gradually
+r*|For many hours|for hours,for a long time,for ages
+a|Extremely loud|ear-splitting,deafening,thunderous
+v*|Change the time of an event|reschedule,rearrange,move
 n|A shade of colour|colour,color,hue,tint,shade,tone
 n*|The sound of a voice|voice,tone,timbre,inflection
 n*|A sound in the surroundings|sound,noise,note,tone

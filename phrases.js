@@ -132,7 +132,7 @@ r|very slowly,really slowly|Little by little|gradually=in stages,sluggishly=with
 r|very carefully,with great care|With particular care|meticulously=with attention to detail,gingerly=avoiding damage,cautiously=avoiding danger|He lifted the nest [gingerly].
 r|right away,straight away,as soon as possible,without delay|Without waiting|immediately=at once,promptly=with little delay,instantly=no time passing|The light went out [instantly].
 r|for a long time,for ages|An extended period|at length=in detail or for some time,for hours=a span of hours,endlessly=seemingly without end|He spoke [at length] about the expedition.
-n|smell of rain,smell after rain,the smell of rain,smell of wet earth,scent of rain|The smell of rain on dry ground|petrichor=the earthy scent after rain,damp earth=plain and sensory,rain-soaked soil=emphasises the ground|The courtyard filled with [petrichor].
+n|smell of rain,smell after rain,the smell of rain,smell of wet earth,scent of rain|The smell of rain on dry ground|petrichor=the earthy scent after rain,the scent of damp earth=plain and sensory,the smell of rain-soaked soil=emphasises the ground|The courtyard filled with [petrichor].
 n|first light,break of day,early morning|The beginning of daylight|dawn=first daylight,daybreak=the start of day,sunrise=when the sun appears|At [daybreak] the tents were empty.
 n|last light,end of the day,late evening|The fading of daylight|dusk=light giving way to darkness,twilight=between daylight and dark,nightfall=when darkness arrives,gloaming=literary|A fox came down the lane at [dusk].
 n|heavy rain,pouring rain,rain falling hard|A burst of rain|downpour=heavy rain,deluge=overwhelming quantity,cloudburst=sudden and intense|The [downpour] drowned out the radio.

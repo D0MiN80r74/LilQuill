@@ -132,7 +132,7 @@ def build(rows):
     # The writer groups are also valid lookup targets.
     verb_targets = set()
     for line in Path('writer-words.js').read_text().splitlines():
-        if re.match(r'^[avnr]\*?\|', line):
+        if re.match(r'^[avnrp]\*?\|', line):
             pos, _, group = line.split('|')
             members = group.split(',')
             for word in members:
@@ -178,6 +178,12 @@ def build(rows):
                 continue  # Use the ordinary past of have.
             if (word, pos) not in forms[variant]:
                 forms[variant].append((word, pos))
+    # The dictionary conjugates hunt but lists no separate table for
+    # the editorial entry "hunt for". Keep its particle after the verb.
+    verbs['hunt for'] = {tag: form + ' for' for tag, form in verbs['hunt'].items()}
+    for variant in set(verbs['hunt for'].values()):
+        if ('hunt for', 'v') not in forms[variant]:
+            forms[variant].append(('hunt for', 'v'))
     # Use an explicit equivalence only with a usable definition. Never pick
     # one arbitrarily when the target has multiple meanings.
     for word, pos, target, gloss in equivalents:

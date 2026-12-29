@@ -126,6 +126,7 @@ test('phrasebook covers its listed examples and keeps meanings separate', async 
   assert.ok(Object.keys(verbs).length >= 12000);
   const keys = new Set(phraseKeys(verbs));
   const examples = new Set();
+  const alternatives = new Set();
   for (const key of keys) {
     assert.equal(normalize(key),key);
     const groups = phraseGroups(key,verbs);
@@ -133,11 +134,19 @@ test('phrasebook covers its listed examples and keeps meanings separate', async 
     for (const group of groups) {
       assert.ok(group.same.length >= 2 && !group.same.includes(key), key);
       assert.ok(group.same.every(w=>group.notes[w] && normalize(w) === w), key);
+      for (const choice of group.same) alternatives.add(choice);
       assert.match(group.example,/\[[^\]]+\]/,key);
       examples.add(group.example);
     }
   }
   assert.ok(examples.size >= 132 && keys.size >= 1000);
+  // Use the real lookup path for every phrase and every clickable choice.
+  // Alphabetical order lets the local cache reuse each dictionary section.
+  for (const word of [...new Set([...keys,...alternatives])].sort()) {
+    const result = await lookup(word);
+    assert.ok(result.term, word);
+    if (keys.has(word)) assert.equal(result.senses[0].kind,'phrase',word);
+  }
   assert.deepEqual(phraseHints('walked','walk'), ['walked slowly','walked quickly','walked quietly']);
   const both = (await lookup('a little bit')).senses.filter(s=>s.kind==='phrase');
   assert.deepEqual(both.map(s=>s.pos),['n','r']);
