@@ -811,6 +811,8 @@ async function planning(width,height) {
   await shot('step-log');
   await press('Save session');
   assert.match(await text('#notice'),/Weekly editing goal reached/);
+  assert.match(await text('#notice'),/Foxglove in bloom/);
+  assert.equal((await read(page)).goalFlowers.length,2);
   assert.match(await text('#notice'),/Step finished/);
   await press('Dismiss celebration');
   assert.match(await text('.step-note'),/Draft the letter/);
@@ -976,7 +978,7 @@ async function narrowLayouts() {
   await page.locator('.source-line').waitFor();
   await layout(page);
   await page.locator('.balance').click();
-  for (const tab of ['Rare seeds','Palettes','Habitats','Covers']) {
+  for (const tab of ['Rare seeds','Covers']) {
     await page.getByRole('link',{name:tab,exact:true}).click();
     await page.locator('.shop-tabs [aria-current]').filter({hasText:tab}).waitFor();
     await layout(page);
@@ -1009,6 +1011,59 @@ async function narrowLayouts() {
   await page.close();
   console.log('Passed narrow layouts, long titles and over-goal counts');
 }
+
+async function goalGarden(width,height) {
+  const page = await open(width,height);
+  const press = name => click(page,name);
+  const text = selector => page.locator(selector).innerText();
+  const oldKit = {owned:['water','woodland','autumn','heirloom','lily','indigo'],
+    choices:{setting:'water',palette:'autumn',seed:'lily',cover:'indigo'}};
+  const plan = {days:1,targets:{Writing:1000,Editing:60,Planning:30,Research:30}};
+  const original = {title:'The Salt Garden',goal:50000,night:width<600,gardenKit:oldKit,
+    weeklyPlans:{'2026-04-27':plan,'2026-05-04':plan,'2026-05-11':{days:0,targets:{Research:10}}},
+    logs:['2026-04-27','2026-05-04'].flatMap((date,i)=>[
+      {type:'Writing',n:i?9500:8000,date},{type:'Editing',n:1020,date},
+      {type:'Planning',n:30,date},{type:'Research',n:30,date}])};
+  await seed(page,JSON.stringify(original));
+  await navigate(page,'Home');
+  assert.equal(await text('.balance'),'1,790 leaves');
+  assert.equal(await text('.percent'),'35%');
+  assert.equal(await page.locator('.plate .goal-flower').count(),10);
+  assert.equal(await page.locator('.landscape .horizon, .landscape.autumn').count(),0);
+  assert.ok(await page.locator('.plate .lily').isVisible());
+  await capture(page,'flowering-home');
+  await navigate(page,'Garden');
+  await capture(page,'flowering-garden');
+  await press('Goal flowers 10 earned');
+  await capture(page,'goal-flowers');
+  assert.match(await text('.flower-record'),/Snowdrop/);
+  await press('Earlier');
+  assert.match(await text('.flower-record'),/English daisy\s*1,000 words · Week of 27 Apr 2026/);
+  await press('Newer');
+  assert.match(await text('.flower-record'),/Snowdrop/);
+  await press('Close');
+  for (const category of ['setting','palette']) {
+    await page.goto(url+'#garden/cabinet/'+category);
+    await page.locator('.catalog.seed').waitFor();
+    assert.deepEqual(await page.locator('.shop-tabs a').allTextContents(),['Rare seeds','Covers']);
+  }
+  assert.deepEqual(await read(page),original);
+  await navigate(page,'Home');
+  await log(page,'Research',10);
+  assert.match(await text('#notice'),/Weekly research goal reached!/);
+  assert.match(await text('#notice'),/English daisy in bloom/);
+  assert.ok(await page.locator('.plate .daisy.opening').isVisible());
+  if (width < 600) assert.equal(await page.evaluate(()=>document.getAnimations().length),0);
+  await capture(page,'goal-reward');
+  await page.reload();
+  assert.equal(await text('.balance'),'1,795 leaves');
+  assert.equal(await text('.percent'),'35%');
+  assert.equal((await read(page)).goalFlowers.length,11);
+  assert.deepEqual((await read(page)).gardenKit,oldKit);
+  await page.close();
+  console.log('Passed retired items, goal flower collection, earlier weeks and growth',width);
+}
+
 
 async function livingGarden(width, height) {
   const page = await open(width, height);
@@ -1094,39 +1149,24 @@ async function livingGarden(width, height) {
   await inspect(0);
   await press('Use in garden');
   assert.equal(await text('.balance'),'1,850 leaves');
-  for (const [name, index, cost] of [['Palettes',3,60],['Habitats',5,150],['Covers',7,75]]) {
-    await link(name);
-    await page.locator('.shop-tabs [aria-current]').filter({hasText:name}).waitFor();
-    await capture(page,'cabinet-'+name.toLowerCase());
-    await inspect(index);
-    if (name === 'Covers') assert.equal(await page.locator('.comparison').count(),0);
-    else {
-      assert.ok(await page.locator('.studies .landscape.autumn:visible').isVisible());
-      await press('Current');
-      assert.ok(await page.locator('.studies .himalayan:visible').isVisible());
-      assert.ok(await button(page,'Get for '+cost+' leaves').isDisabled());
-      await press('Preview');
-    }
-    await press('Get for '+cost+' leaves');
-  }
-  await page.reload();
-  assert.equal(await text('.balance'),'1,565 leaves');
-  const kit = {seed:'himalayan',palette:'autumn',setting:'woodland',cover:'indigo'};
-  assert.deepEqual((await read(page)).gardenKit.choices,kit);
-  await link('Habitats');
-  await inspect(6);
-  const habitat = page.locator('.studies .horizon:visible');
-  assert.match(await habitat.getAttribute('src'),/water\.webp/);
-  assert.match(await page.locator('.studies .landscape:visible').getAttribute('aria-label'),/Lakeshore/);
-  await capture(page,'cabinet-lakeshore');
+  assert.deepEqual(await page.locator('.shop-tabs a').allTextContents(), ['Rare seeds','Covers']);
+  await inspect(1);
   await press('Current');
-  assert.match(await habitat.getAttribute('src'),/woodland\.webp/);
-  assert.match(await text('.studies'),/Woodland glade\s+Your balance is 1,565 leaves/);
-  assert.doesNotMatch(await text('.studies'),/mountain horizon/);
-  await capture(page,'cabinet-current');
+  assert.ok(await page.locator('.studies .himalayan:visible').isVisible());
+  assert.ok(await button(page,'Get for 120 leaves').isDisabled());
+  await press('Preview');
+  assert.ok(await page.locator('.studies .lily:visible').isVisible());
   await page.keyboard.press('Escape');
+  await link('Covers');
+  await page.locator('.catalog.cover').waitFor();
+  await capture(page,'cabinet-covers');
+  await inspect(3);
+  assert.equal(await page.locator('.comparison').count(),0);
+  await press('Get for 75 leaves');
+  await page.reload();
+  assert.equal(await text('.balance'),'1,775 leaves');
+  const kit = {seed:'himalayan',cover:'indigo'};
   assert.deepEqual((await read(page)).gardenKit.choices,kit);
-  assert.equal(await text('.balance'),'1,565 leaves');
   await navigate(page,'Home');
   await log(page,'Editing',360);
   assert.match(await text('#notice'),/Common blue discovered/);
@@ -1138,8 +1178,8 @@ async function livingGarden(width, height) {
   await log(page,'Planning',60);
   assert.match(await text('#notice'),/Seven-spot ladybird/);
   await navigate(page,'Garden');
-  for (const key of ['blue','ladybird','calendula','himalayan','horizon']) {
-    assert.ok(await page.locator('.living-garden .autumn .'+key).isVisible());
+  for (const key of ['blue','ladybird','calendula','himalayan','daisy']) {
+    assert.ok(await page.locator('.living-garden .'+key).isVisible());
   }
   await page.locator('summary').filter({hasText:'Garden visitors'}).click();
   assert.equal(await page.locator('.visitor-grid button:disabled').count(),2);
@@ -1186,6 +1226,8 @@ async function livingGarden(width, height) {
 
 try {
   await planning(390, 844);
+  await goalGarden(390, 844);
+  await goalGarden(1280, 900);
   await planning(1280, 900);
   await livingGarden(390, 844);
   await livingGarden(1280, 900);

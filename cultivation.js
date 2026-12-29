@@ -24,15 +24,24 @@ export const VISITORS = [
   ['hummingbird', 'Ruby-throated hummingbird', 'Writing', 50000, 'Write 50,000 words', 'secret']
 ].map(([image, name, metric, at, need, kind]) => ({image, name, metric, at, need, kind}));
 
-// IDs and prices are permanent so a backup never changes value.
+// Keep old receipts and bound books valid. Retired items have no cost,
+// cannot be selected and are left out of new illustrations.
+const retired = new Map([['heirloom','palette'], ['autumn','palette'], ['water','setting'], ['woodland','setting']]);
+const groupOf = id => itemFor(id)?.group ?? retired.get(id);
+
+export const GOAL_FLOWERS = [
+  ['daisy', 'English daisy'], ['foxglove', 'Foxglove'], ['harebell', 'Harebell'],
+  ['strawberry', 'Wild strawberry'], ['lace', 'Queen Anne’s lace'], ['buttercup', 'Buttercup'],
+  ['primrose', 'Evening primrose'], ['clover', 'Red clover'], ['delphinium', 'Delphinium'],
+  ['snowdrop', 'Snowdrop']
+].map(([image, name]) => ({image, name}));
+
+export const goalFlower = index => GOAL_FLOWERS[index % GOAL_FLOWERS.length];
+
 export const CATALOG = [
   ['seed', 'himalayan', 'Himalayan blue poppy', 80, 'Cool blue petals with golden centres.'],
   ['seed', 'lily', 'Lily of the valley', 120, 'White bells among sweeping green leaves.'],
   ['seed', 'hearts', 'Bleeding heart', 160, 'A branch of arching pink hearts.'],
-  ['palette', 'autumn', 'Autumn ink', 60, 'Warm copper foliage and mellow flowers.'],
-  ['palette', 'heirloom', 'Antique print', 90, 'A softly faded sepia botanical study.'],
-  ['setting', 'woodland', 'Woodland glade', 150, 'Distant pines behind your flowers.'],
-  ['setting', 'water', 'Lakeshore', 180, 'Reeds, still water and a mountain horizon.'],
   ['cover', 'indigo', 'Midnight blue', 75, 'A cornflower on indigo cloth.'],
   ['cover', 'claret', 'Cherry orchard', 125, 'Blossoms on burgundy cloth.']
 ].map(([group, id, name, cost, description]) => ({group, id, name, cost, description}));
@@ -41,12 +50,12 @@ export const itemFor = id => CATALOG.find(item => item.id === id);
 
 function validChoices(choices) {
   return choices && typeof choices === 'object' && !Array.isArray(choices)
-    && Object.entries(choices).every(([group, id]) => itemFor(id)?.group === group);
+    && Object.entries(choices).every(([group, id]) => groupOf(id) === group);
 }
 
 export function validKit(kit) {
   return kit && Array.isArray(kit.owned) && new Set(kit.owned).size === kit.owned.length
-    && kit.owned.every(itemFor) && validChoices(kit.choices)
+    && kit.owned.every(groupOf) && validChoices(kit.choices)
     && Object.values(kit.choices).every(id => kit.owned.includes(id));
 }
 
@@ -65,14 +74,16 @@ export function adjustKit(state, id, balance) {
 
 // Small, versioned records freeze the garden at binding time. No imagery,
 // manuscript text or references to mutable selections are stored in books.
-export function gardenPrint(all, books, choices = {}, night = false) {
+export function gardenPrint(all, books, choices = {}, night = false, goals = 0) {
   const {Writing, Editing, Planning, Research, sessions} = all;
   return {version:1, Writing, Editing, Planning, Research, sessions, books,
-    choices:{...choices}, night:Boolean(night)};
+    choices:Object.fromEntries(Object.entries(choices).filter(([,id]) => itemFor(id))),
+    night:Boolean(night), goals};
 }
 
 export function validPrint(print) {
   return print && print.version === 1 && validChoices(print.choices) && typeof print.night === 'boolean'
+    && (print.goals === undefined || (Number.isSafeInteger(print.goals) && print.goals >= 0))
     && ['Writing','Editing','Planning','Research','sessions','books']
       .every(key => Number.isSafeInteger(print[key]) && print[key] >= 0);
 }

@@ -1,7 +1,7 @@
-import {STAGES, discoverySource, endpaper} from './model.js?v=11';
-import {CATALOG, SPECIES, VISITORS, itemFor} from './cultivation.js?v=7';
-import {art, landscape, plantNames} from './landscape.js?v=12';
-import {activityCollection} from './activity.js?v=12';
+import {STAGES, discoverySource, endpaper} from './model.js?v=13';
+import {CATALOG, SPECIES, VISITORS, itemFor, goalFlower} from './cultivation.js?v=13';
+import {art, landscape, plantNames} from './landscape.js?v=13';
+import {activityCollection} from './activity.js?v=13';
 import {icon, divider} from './icons.js?v=4';
 import {escape, leaves, minutes, num, words} from './format.js';
 
@@ -48,6 +48,8 @@ export function gardenPage(s, data) {
       <div class="garden-actions">
         ${divider}
         ${visitorsLink(feature, next ? 'Next visitor' : 'Garden visitor')}
+        <button class="garden-row" data-action="flowers" data-index="0">Goal flowers
+          <small>${print.goals ? num(print.goals) + ' earned' : 'How to grow'}</small>${icon('right',17)}</button>
         <details class="garden-row"><summary>Activity milestones ${icon('right',17)}</summary>
           ${activityCollection(data.all, visitors)}
         </details>
@@ -69,6 +71,33 @@ export function gardenPage(s, data) {
         </details>
       </div>
     </div>`;
+}
+
+export function flowerRecord(s, offset) {
+  const count = s.goalFlowers.length;
+  const end = count - offset;
+  const start = Math.max(0, end - 6);
+  const next = goalFlower(count);
+  function achievement({type, target, week, projectId}, i) {
+    const plant = goalFlower(start + i);
+    const label = type === 'Writing' ? words(target) : type === 'Days' ?
+      target + (target === 1 ? ' active day' : ' active days') : minutes(target) + ' ' + type.toLowerCase();
+    const source = week ? 'Week of ' + new Date(week + 'T12:00:00').toLocaleDateString('en-GB', {dateStyle:'medium'})
+      : (s.projects.find(p => p.id === projectId) ?? s.books.find(b => b.projectId === projectId)).title;
+    return `<li>${specimenImage(plant.image)}
+      <div><strong>${plant.name}</strong><span>${label} · ${escape(source)}</span></div></li>`;
+  }
+  const turn = (label, index) => `<button type="button" class="link" data-action="flowers" data-index="${index}">${label}</button>`;
+  return `<p>Each weekly or manuscript target earns one flower. Your first ten goals grow different species. Later blooms fill out the garden.</p>
+    <ul class="flower-record">
+      ${!offset ? `<li class="upcoming">${specimenImage(next.image)}<div><span class="kicker">Next flower</span><strong>${next.name}</strong></div></li>` : ''}
+      ${s.goalFlowers.slice(start,end).map(achievement).reverse().join('')}
+    </ul>
+    ${count > 6 ? `<div class="row">
+      ${start ? turn('Earlier', offset+6) : '<span></span>'}
+      <small>${start+1}–${end} of ${num(count)}</small>
+      ${offset ? turn('Newer',offset-6) : '<span></span>'}
+    </div>` : ''}`;
 }
 
 export function visitorRecord(s, v) {
@@ -107,7 +136,7 @@ export function herbarium(s, {specimens}, slug) {
     </article>`;
 }
 
-const categories = {seed:'Rare seeds',palette:'Palettes',setting:'Habitats',cover:'Covers'};
+const categories = {seed:'Rare seeds',cover:'Covers'};
 const designs = {indigo:['#384a6b','cornflower'], claret:['#6c3849','cherry']};
 
 export function journalCover(id, title = 'Writing journal') {
@@ -139,13 +168,11 @@ export function cabinet(s, data, requested) {
 // Give each illustration the whole plate. The dialog shows it in context.
 function sample(item) {
   if (item.group === 'cover') return journalCover(item.id);
-  if (item.group === 'palette') return `<span class="ink-study ${item.id}">${specimenImage('dogrose')}</span>`;
   return specimenImage(item.id);
 }
 
 function compare(item, {print, balance}, used, cost) {
   if (item.group === 'cover') return `${journalCover(item.id)}<p>${item.description}</p><p>${cost}</p>`;
-  const defaults = {setting:'Plain paper', palette:'Original colours', seed:'No rare seed'};
   const choices = {...print.choices};
   if (used) delete choices[item.group];
   else choices[item.group] = item.id;
@@ -154,7 +181,7 @@ function compare(item, {print, balance}, used, cost) {
     {name:used ? 'Without' : 'Preview', scene:{...print, choices}, selected:!used}
   ];
   function study({scene, selected}) {
-    const other = itemFor(scene.choices[item.group])?.name ?? defaults[item.group];
+    const other = itemFor(scene.choices[item.group])?.name ?? 'No rare seed';
     const caption = selected ? item.description : other;
     return `<div aria-hidden="${!selected}">${landscape(scene)}
       <p>${caption}</p><p>${selected || used ? cost : 'Your balance is ' + leaves(balance) + '.'}</p></div>`;

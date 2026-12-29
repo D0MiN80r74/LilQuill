@@ -1,4 +1,4 @@
-import {adjustKit, discoveries, gardenPrint, itemFor, validKit, validPrint} from './cultivation.js?v=7';
+import {adjustKit, discoveries, gardenPrint, itemFor, validKit, validPrint} from './cultivation.js?v=13';
 
 // The lq2 record is extended in place. Preserve unrecognised fields and purchase
 // arrays so moving to the journal never spends (or refunds) historical leaves.
@@ -104,6 +104,66 @@ export function weekMilestones(report, entry) {
   };
 }
 
+// One flower per activity on a manuscript, and one per goal each week.
+// Remember the target that was reached, even if the writer revises it.
+function flowerKey(f) {
+  return JSON.stringify([f.week, f.projectId, f.type]);
+}
+
+function validFlowers(s, active, books) {
+  const seen = new Set();
+  return Array.isArray(s.goalFlowers) && s.goalFlowers.every(f => {
+    if (!f || !integer(f.target, 1)) return false;
+    const key = flowerKey(f);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    if (f.week !== undefined) {
+      return f.projectId === undefined && validDay(f.week) && weekStart(f.week) === f.week
+        && (f.type === 'Days' ? f.target <= 7 : TYPES.includes(f.type));
+    }
+    return TYPES.includes(f.type) && (active.has(f.projectId) || books.has(f.projectId));
+  });
+}
+
+export function collectGoals(s, day = dayKey()) {
+  const backfill = s.goalFlowers === undefined;
+  s.goalFlowers ??= [];
+  const seen = new Set(s.goalFlowers.map(flowerKey));
+  const start = s.goalFlowers.length;
+  function check(scope, type, target, value) {
+    if (!target || value < target) return;
+    const flower = {...scope, type, target};
+    const key = flowerKey(flower);
+    if (seen.has(key)) return;
+    s.goalFlowers.push(flower);
+    seen.add(key);
+  }
+
+  // On first load, count only weeks with known targets and this week.
+  // Use the same local dates and legacy labels as the weekly review.
+  const currentWeek = weekStart();
+  const weeks = backfill ? [...new Set([...Object.keys(s.weeklyPlans ?? {}), currentWeek])].sort() : [weekStart(day)];
+  const calendars = weeks.map(week => weekOf(new Date(week + 'T12:00:00')));
+  populateDays(calendars.flat(), s.logs);
+  for (const days of calendars) {
+    const week = days[0].key;
+    const plan = s.weeklyPlans?.[week];
+    const data = totals(days.flatMap(d => d.entries));
+    for (const type of TYPES) check({week}, type, plan?.targets?.[type], data[type]);
+    check({week}, 'Days', plan?.days ?? (week === currentWeek ? s.weekly : 0), days.filter(d => d.sessions).length);
+  }
+  const projects = backfill ? s.projects : [current(s)];
+  const logs = new Map(projects.map(p => [p.id, []]));
+  for (const entry of s.logs) if (!entry.archived) logs.get(entry.projectId)?.push(entry);
+  for (const project of projects) {
+    const data = totals(logs.get(project.id));
+    for (const type of TYPES) {
+      check({projectId:project.id}, type, type === 'Writing' ? project.goal : project.timeGoals?.[type], data[type]);
+    }
+  }
+  return s.goalFlowers.length - start;
+}
+
 export function draftPace(project, count, today = dayKey()) {
   const remaining = project.goal - count;
   if (!project.draftBy || remaining <= 0) return null;
@@ -179,12 +239,12 @@ export function totals(logs) {
 export function garden(s) {
   const all = totals(s.logs);
   const spent = Object.entries(COST).reduce((sum, [key, cost]) => sum + (s.owned.includes(key) ? cost : 0), 0);
-  const gardenSpend = (s.gardenKit?.owned ?? []).reduce((sum, id) => sum + itemFor(id).cost, 0);
+  const gardenSpend = (s.gardenKit?.owned ?? []).reduce((sum, id) => sum + (itemFor(id)?.cost ?? 0), 0);
   const balance = 30 + all.leaves + 100 * s.books.length - spent - gardenSpend;
   const growth = all.Writing + 10 * all.minutes;
   const stage = STAGES.findLastIndex(item => item.at <= growth);
   const rank = RANKS.findLast(([n]) => n <= all.Writing)?.[1] || 'New writer';
-  const print = gardenPrint(all, s.books.length, s.gardenKit?.choices, s.night);
+  const print = gardenPrint(all, s.books.length, s.gardenKit?.choices, s.night, s.goalFlowers.length);
   return {all, balance, growth, stage, rank, print, ...discoveries(print)};
 }
 
@@ -262,6 +322,7 @@ export function finish(s, details) {
   const logs = activeLogs(s);
   if (!logs.length) throw Error('Record your first session before finishing this manuscript.');
   const stats = totals(logs);
+  collectGoals(s);
   s.books.push({
     ...details, projectId: s.activeId, date: new Date().toLocaleDateString(),
     day: dayKey(), words: stats.Writing, sessions: stats.sessions,
@@ -270,7 +331,7 @@ export function finish(s, details) {
     ...(current(s).draftBy ? {draftBy:current(s).draftBy} : {}),
     ...(current(s).nextStep ? {nextStep:current(s).nextStep} : {})
   });
-  s.books.at(-1).endpaper = gardenPrint(totals(s.logs), s.books.length, s.gardenKit?.choices, s.night);
+  s.books.at(-1).endpaper = gardenPrint(totals(s.logs), s.books.length, s.gardenKit?.choices, s.night, s.goalFlowers.length);
   for (const log of logs) log.archived = true;
   s.projects = s.projects.filter(p => p.id !== s.activeId);
   if (s.projects.length) selectProject(s, s.projects[0].id);
@@ -365,6 +426,8 @@ export function readJournal(raw) {
     || s.logs.some(l => !integer(l.reward) || (l.archived
       ? l.projectId !== undefined && !books.has(l.projectId)
       : !active.has(l.projectId)))) throw Error('Invalid session links');
+  if (s.goalFlowers === undefined) collectGoals(s);
+  if (!validFlowers(s, active, books)) throw Error('Invalid goal flowers');
   return s;
 }
 

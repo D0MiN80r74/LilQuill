@@ -1,17 +1,17 @@
 import {
   KEY, TYPES, TIMED_TYPES, STAGES, activeLogs, current, dayKey, finish, garden, newProject, persist,
-  weekReport, weekStart, weekMilestones,
+  weekReport, weekStart, weekMilestones, collectGoals,
   monthCalendar, pauseTimer, progress, readJournal, rewardFor, selectGardenItem, selectProject, sessionDay, timeMilestone, totals, validDay
-} from './model.js?v=11';
-import {views, bindThesaurus, bindHistory, action, covers, cover, dateLabel, stats, projectProgress, timeGoalFields} from './views.js?v=12';
-import {dayOptions, planFields, reflectionFields, reviewPanel, sessionStep, stepFields} from './planning.js?v=12';
+} from './model.js?v=13';
+import {views, bindThesaurus, bindHistory, action, covers, cover, dateLabel, stats, projectProgress, timeGoalFields} from './views.js?v=13';
+import {dayOptions, planFields, reflectionFields, reviewPanel, sessionStep, stepFields} from './planning.js?v=13';
 import {escape, num, leaves, minutes, words, percent} from './format.js';
 import {icon} from './icons.js?v=4';
-import {dailyRecord, flowers, milestoneRecord, monthView, stamp as flowerStamp} from './activity.js?v=12';
-import {clockText, displayTimer, timerView} from './stopwatch.js?v=12';
-import {art} from './landscape.js?v=12';
-import {CATALOG} from './cultivation.js?v=7';
-import {herbarium, cabinet, visitorRecord, itemRecord, bookGarden, journalCover} from './garden.js?v=12';
+import {dailyRecord, flowers, milestoneRecord, monthView, stamp as flowerStamp} from './activity.js?v=13';
+import {clockText, displayTimer, timerView} from './stopwatch.js?v=13';
+import {art} from './landscape.js?v=13';
+import {CATALOG, goalFlower} from './cultivation.js?v=13';
+import {herbarium, cabinet, visitorRecord, flowerRecord, itemRecord, bookGarden, journalCover} from './garden.js?v=13';
 
 const $ = selector => document.querySelector(selector);
 const main = $('main');
@@ -63,9 +63,9 @@ function notify(message) {
   clearTimeout(noticeTimer);
   if (typeof message === 'string') notice.textContent = message;
   else {
-    const {type, headline, detail, visitor} = message;
-    const illustration = visitor
-      ? `<img class="arrival" alt="" src="${art(visitor.image)}">`
+    const {type, headline, detail, discovery} = message;
+    const illustration = discovery
+      ? `<img class="arrival" alt="" src="${art(discovery.image)}">`
       : flowerStamp(type, true);
     notice.innerHTML = `<div class="imprint">${illustration}
       <div><strong>${escape(headline)}</strong><small>${escape(detail)}</small></div>
@@ -218,6 +218,8 @@ function logSession(initialDate = dayKey(), timer) {
     }
     if (step.trim() && !current(next).nextStep) current(next).nextStep = {type:stepType, text:step.trim()};
     next.logs.push(entry);
+    const first = state.goalFlowers.length;
+    const blooms = collectGoals(next, date);
     const after = garden(next);
     const grown = after.stage > before.stage;
     const flower = after.specimens.find((p, i) => p.earned && !before.specimens[i].earned);
@@ -251,8 +253,13 @@ function logSession(initialDate = dayKey(), timer) {
     const detail = [credited + (writing ? '' : ' ' + type.toLowerCase()), summary, '+' + leaves(reward),
       entry.completedStep && headline !== 'One step finished' && 'Step finished',
       reached && weekly.activity && 'Weekly goal met',
+      blooms && (blooms === 1 ? goalFlower(first).name + ' in bloom' : blooms + ' goal flowers'),
       arrivals.length && arrivals.map(v => v.name).join(' and ') + ' discovered'].filter(Boolean).join(' · ');
-    if (!commit(next, {type, day:date, headline, detail, visitor:arrivals.at(-1)})) return;
+    const discovery = arrivals.at(-1) ?? (blooms && goalFlower(first));
+    if (!commit(next, {type, day:date, headline, detail, discovery})) return;
+    for (let i = first; i < first + blooms; i++) {
+      $('.plate .goal-flower.' + goalFlower(i).image)?.classList.add('opening');
+    }
     document.querySelector(`[data-day="${date}"] .bouquet`)?.classList.add('new-flower');
     if (grown) $('.plate')?.classList.add('unfold');
     chime();
@@ -356,6 +363,7 @@ function editProject(create, goalsOnly = false) {
     }
     if (Object.keys(timeGoals).length) current(next).timeGoals = timeGoals;
     else delete current(next).timeGoals;
+    collectGoals(next);
     if (!commit(next, create ? 'New manuscript started.' : 'Manuscript updated.')) return;
     if (create) location.hash = 'home';
     if (goalsOnly) showGoal();
@@ -451,6 +459,7 @@ function planWeek(start = weekStart(), fromReview = false) {
     const targets = {};
     for (const type of TYPES) if (form[type]) targets[type] = Number(form[type]);
     const next = updatePlan(start, {days:Number(form.weekly), targets, focus:form.focus.trim()});
+    collectGoals(next, start);
     if (commit(next, fromReview ? null : 'Weekly plan saved.') && fromReview) showWeek(start);
   });
 }
@@ -476,7 +485,8 @@ function settings() {
     <label class="option"><input type="checkbox" name="night" ${state.night ? 'checked' : ''}>Evening theme</label>
     <label class="option"><input type="checkbox" name="sound" ${state.sound ? 'checked' : ''}>Celebration chime</label>
     <h3>Journal data</h3>${backupControls}`, form => {
-    const next = {...state, weekly:Number(form.weekly), night:!!form.night, sound:!!form.sound};
+    const next = {...structuredClone(state), weekly:Number(form.weekly), night:!!form.night, sound:!!form.sound};
+    collectGoals(next);
     commit(next, 'Preferences saved.');
   });
 }
@@ -581,6 +591,7 @@ const actions = {
   new: () => editProject(true), edit: () => editProject(false), projects: manuscripts,
   close: () => dialog.close(), finish: finishProject, book: i => showBook(i), session: showSession,
   stage: i => showPlant(STAGES[i]),
+  flowers: i => modal('Goal flowers', flowerRecord(state, i)),
   visitor: i => {
     const v = garden(state).visitors[i];
     modal(v.name, visitorRecord(state,v));

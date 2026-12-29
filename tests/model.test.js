@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {
-  BACKUP, KEY, draftPace, weekReport, weekStart, weekMilestones, discoverySource, endpaper, selectGardenItem, activeLogs, calendar, dayKey, elapsed, finish, garden, newProject, pauseTimer,
+  BACKUP, KEY, collectGoals, draftPace, weekReport, weekStart, weekMilestones, discoverySource, endpaper, selectGardenItem, activeLogs, calendar, dayKey, elapsed, finish, garden, newProject, pauseTimer,
   milestoneDates, monthCalendar, persist, progress, readJournal, rewardFor, timeMilestone, totals, validDay, weekOf
 } from '../model.js';
 
@@ -294,7 +294,7 @@ test('purchases debit once and never change historical receipts or a bound book'
   assert.equal(garden(s).balance,original-120);
   selectGardenItem(s,'lily');
   assert.deepEqual(s.gardenKit.choices,{});
-  assert.throws(()=>selectGardenItem(s,'water'),/more leaves/);
+  assert.throws(()=>selectGardenItem(s,'hearts'),/more leaves/);
   selectGardenItem(s,'lily');
   assert.equal(garden(s).balance,original-120);
   assert.deepEqual(s.owned,old.owned);
@@ -392,5 +392,72 @@ test('backups validate optional plans, next steps, date and duration fields', ()
   for (const entry of [log(200,'Writing',{writingMinutes:0}),log(200,'Writing',{writingMinutes:1441}),
     log(30,'Editing',{writingMinutes:30}),log(12,'Research',{completedStep:{type:'A',text:'B'}})]) {
     assert.throws(()=>readJournal(JSON.stringify({...s,logs:[entry]})));
+  }
+});
+
+test('retired receipts stay valid, release exactly their cost and never enter new endpapers', () => {
+  const s = readJournal(raw);
+  s.logs.push(log(20000));
+  const balance = garden(s).balance;
+  const choices = {seed:'lily',cover:'indigo',setting:'water',palette:'heirloom'};
+  const kit = {choices,owned:['lily','indigo','water','woodland','heirloom','autumn']};
+  s.gardenKit = kit;
+  const oldPrint = {...garden(s).print,choices};
+  delete oldPrint.goals;
+  s.books[0].endpaper = oldPrint;
+  const next = readJournal(JSON.stringify(s));
+  assert.deepEqual(next.gardenKit,kit);
+  assert.deepEqual(endpaper(next,0),oldPrint);
+  assert.equal(garden(next).balance,balance-120-75);
+  assert.deepEqual(garden(next).print.choices,{seed:'lily',cover:'indigo'});
+  for (const id of ['woodland','water','heirloom','autumn']) assert.throws(()=>selectGardenItem(next,id));
+  selectGardenItem(next,'lily');
+  finish(next,{title:'Another book'});
+  const restored = readJournal(JSON.stringify(next));
+  assert.deepEqual(endpaper(restored,1).choices,{cover:'indigo'});
+  assert.deepEqual(endpaper(restored,0),oldPrint);
+  assert.equal(garden(restored).balance,balance-120-75+100);
+  assert.deepEqual(restored.gardenKit.owned,kit.owned);
+});
+
+test('weekly and manuscript goals grow independently, survive changes and stay with a book', () => {
+  const s = readJournal(null);
+  const day = '2025-12-31';
+  const week = weekStart(day);
+  s.weeklyPlans = {[week]:{days:1,targets:{Editing:45, Research:30, Planning:15, Writing:200}}};
+  s.projects[0].timeGoals = {Editing:45, Research:30, Planning:15};
+  s.goal = s.projects[0].goal = 200;
+  s.logs.push(log(45,'Editing',{day}));
+  assert.equal(collectGoals(s,day),3);
+  assert.deepEqual(s.goalFlowers.map(f=>f.type),['Editing','Days','Editing']);
+  assert.equal(progress(s,totals(s.logs)).wordPercent,0);
+  assert.equal(collectGoals(s,day),0);
+  s.weeklyPlans[week].targets.Editing = 90;
+  s.projects[0].timeGoals.Editing = 120;
+  assert.equal(collectGoals(s,day),0);
+  s.logs.push(log(75,'Editing',{day}),log(200,'Writing',{day}),
+    log(30,'Research',{day}),log(15,'Planning',{day}));
+  assert.equal(collectGoals(s,day),6);
+  assert.equal(s.goalFlowers[0].target,45);
+  finish(s,{title:'A first draft'});
+  assert.equal(endpaper(s,0).goals,9);
+  s.logs.push(log(200,'Writing',{day,projectId:s.activeId}));
+  assert.equal(collectGoals(s,day),1);
+  const restored = readJournal(JSON.stringify(s));
+  assert.equal(garden(restored).print.goals,10);
+  assert.equal(endpaper(restored,0).goals,9);
+  assert.deepEqual(restored.goalFlowers,s.goalFlowers);
+});
+
+test('backfill only known goals and reject malformed or duplicate flower records', () => {
+  const week = '2025-03-03';
+  const s = readJournal(JSON.stringify({title:'Traces', goal:50000, weekly:1,
+    weeklyPlans:{[week]:{targets:{Research:30}}},
+    logs:[log(30,'Research',{day:week}),log(200,'Writing',{day:'2025-03-12'})]}));
+  assert.deepEqual(s.goalFlowers,[{type:'Research',week,target:30}]);
+  const item = s.goalFlowers[0];
+  for (const goalFlowers of [null,[item,item],[{...item,week:'2025-03-04'}],[{...item,target:0}],
+    [{...item,type:'Homework'}],[{...item,projectId:'original'}],[{type:'Writing',target:50,projectId:'missing'}]]) {
+    assert.throws(()=>readJournal(JSON.stringify({...s,goalFlowers})));
   }
 });
