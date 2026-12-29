@@ -891,7 +891,10 @@ async function planning(width,height) {
   assert.equal(await text('.week .link'),'Open week');
   await press('Weekly review');
   await press('Previous week');
-  assert.match(await text('.week-review'), /4 days · Goal met/);
+  assert.match(await text('.week-review'), /4 of 4 days/);
+  assert.match(await text('.week-headline'), /Day goal met/);
+  assert.match(await text('.week-review'), /1,200 of 2,000 words/);
+  assert.equal(await page.locator('.week-review .weekly-list .sr').count(),3);
   assert.match(await text('.week-review'), /The shorter conversation/);
   await press('Close');
   await press('Log session');

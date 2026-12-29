@@ -231,7 +231,7 @@ function logSession(initialDate = dayKey(), timer) {
       || (weekly.activity && `Weekly ${type.toLowerCase()} goal reached!`)
       || (milestone && `${type} milestone · ${minutes(milestone)}`)
       || (before.rank !== after.rank && after.rank)
-      || (weekly.days && 'Weekly goal reached!')
+      || (weekly.days && 'Weekly day goal reached!')
       || (entry.completedStep && 'One step finished')
       || (grown && `Wild rose · ${STAGES[after.stage].name}`)
       || (flower && `${flower.name} collected`)

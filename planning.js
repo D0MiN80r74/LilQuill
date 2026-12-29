@@ -21,9 +21,14 @@ export function dayOptions(value) {
     `<option value="${n}" ${n === value ? 'selected' : ''}>${n || 'No day goal'}</option>`).join('');
 }
 
-function weekLabel({active, targetDays}) {
-  if (!targetDays) return active ? pluralDays(active) : 'Open week';
-  return active >= targetDays ? pluralDays(active)+' · Goal met' : active+' of '+pluralDays(targetDays);
+function weekLabel({active, targetDays, targets}) {
+  if (!targetDays) return active || Object.keys(targets).length ? pluralDays(active) : 'Open week';
+  return active > targetDays ? pluralDays(active)+' · '+targetDays+' planned' : active+' of '+pluralDays(targetDays);
+}
+
+function dayProgress(report) {
+  const met = report.targetDays && report.active >= report.targetDays;
+  return weekLabel(report) + (met ? ' '+icon('check',16)+'<span class="sr">Day goal met</span>' : '');
 }
 
 function weekRows({data, targets}, includeAll = false) {
@@ -50,8 +55,8 @@ export function thisWeek(s) {
     Object.keys(targets).length || plan.focus ? '' : 'Writing, editing, planning and research all count.';
   return `<section class="week">
     <div class="row"><h2>This week</h2>
-      <button class="link" data-action="weekly" aria-label="Weekly goal, ${weekLabel(report)}">
-        ${weekLabel(report)} ${icon('edit', 15)}</button>
+      <button class="link" data-action="weekly" aria-label="Edit weekly plan, ${weekLabel(report)}">
+        ${dayProgress(report)} ${icon('edit', 15)}</button>
     </div>
     ${s.projects.length > 1 || s.books.length ? '<small>All manuscripts</small>' : ''}
     <ol class="days">${days.map(day => `<li>${dayButton(day, true)}</li>`).join('')}</ol>
@@ -115,7 +120,7 @@ export function reviewPanel(s, report) {
     <div class="row dates">
       ${nav(-1,'Previous week')}<strong>${range(report)}</strong>${nav(1,'Next week')}
     </div>
-    <p class="week-headline">${start > today ? 'Next week' : weekLabel(report)+' · '+data.sessions+
+    <p class="week-headline">${start > today ? 'Next week' : dayProgress(report)+' · '+data.sessions+
       (data.sessions === 1 ? ' session' : ' sessions')} · All manuscripts</p>
     ${plan.focus ? `<p class="intention">${escape(plan.focus)}</p>` : ''}
     ${weekRows(report,true)}
