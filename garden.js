@@ -1,7 +1,7 @@
-import {STAGES, discoverySource, endpaper} from './model.js?v=7';
+import {STAGES, discoverySource, endpaper} from './model.js?v=11';
 import {CATALOG, SPECIES, VISITORS} from './cultivation.js?v=7';
 import {art, landscape, plantNames} from './landscape.js?v=7';
-import {activityCollection} from './activity.js?v=7';
+import {activityCollection} from './activity.js?v=11';
 import {icon, divider} from './icons.js?v=4';
 import {escape, leaves, minutes, num, words} from './format.js';
 

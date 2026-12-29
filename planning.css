@@ -1,0 +1,132 @@
+/* A manuscript bookmark and a flexible draft date */
+.session-actions { display: flex; flex-wrap: wrap; gap: 14px 25px; align-items: center }
+.session-actions .plain { display: inline-flex; align-items: center; gap: 7px }
+.step-note {
+  width: 100%; text-align: left; gap: 12px; align-items: flex-start; color: var(--green);
+  padding: 9px 0 3px;
+}
+.step-note span { flex: 1; font: italic 1.29rem/1.32 var(--serif); color: var(--ink) }
+.step-note small {
+  display: block; margin-bottom: 6px; font: 600 .74rem/1.45 'DM Sans', sans-serif;
+  text-transform: uppercase; letter-spacing: .09em; color: var(--green);
+}
+.step-note svg:last-child { margin-top: 3px }
+.step-note svg:first-child { fill: var(--wash) }
+.manuscript .pace { margin: -12px 0 18px; font-size: .91rem }
+.manuscript .time-summary + .pace { margin-top: -9px }
+.pace, .writing-pace { color: var(--muted); font-size: .91rem; line-height: 1.55 }
+.record .writing-pace, .review-record { margin-top: 16px }
+.review-record { gap: 6px }
+
+/* Session notes and the handoff to the next session */
+.session-meta { display: flex; gap: 14px; align-items: flex-end }
+.session-meta label { min-width: 0; flex: 1 }
+.session-meta input[type=date] { min-width: 0; width: 100% }
+.session-meta .writing-time { flex: 0 1 40% }
+.writing-time small { font-size: .78rem }
+.session-step { margin-top: 9px }
+.session-step details { border-top: 1px solid var(--line); margin-top: 11px }
+.session-step summary { padding-top: 11px; min-height: 44px; color: var(--green); font-size: .93rem; cursor: pointer; font-weight: 550 }
+.session-step details label { margin-top: 7px }
+.session-step em { display: block; font: italic 1.16rem/1.35 var(--serif); margin-top: 4px }
+.session-step input[type=checkbox] { flex-shrink: 0 }
+.session-step .option { padding-top: 4px }
+.session-step + [role=alert]:empty + .primary { margin-top: 9px }
+.finished-preview { display: flex; gap: 6px; align-items: baseline; color: var(--green); font-size: .88rem; margin-top: 6px }
+.finished-preview svg { align-self: flex-start; margin-top: 3px }
+
+/* Weekly goals share the journal's illustrated activity key. */
+.week-tools, .week-links { margin-top: 12px; flex-wrap: wrap; gap: 2px 16px }
+.week-tools .plain, .week-links .plain, .plan-heading .plain {
+  display: inline-flex; align-items: center; gap: 6px; font-size: .89rem;
+}
+.intention {
+  color: var(--ink); font: italic 1.28rem/1.35 var(--serif); padding: 4px 0 1px 14px;
+  margin: 14px 0; border-left: 2px solid var(--sage);
+}
+.weekly-list li { display: flex; gap: 12px; align-items: center; padding: 9px 0 }
+.weekly-list img { width: 36px }
+.weekly-list li > div { flex: 1; min-width: 0 }
+.weekly-list .row { font-size: .91rem; gap: 8px }
+.weekly-list strong { font-size: .9rem; font-weight: 550; text-align: right; color: var(--green) }
+.weekly-list strong svg { display: inline; vertical-align: middle }
+.weekly-list progress { height: 5px; margin: 6px 0 2px }
+.weekly-list + .week-note { margin-top: 12px }
+.week-review .dates { margin: 4px -10px 0; gap: 2px }
+.week-review .dates strong { font-weight: 550; text-align: center }
+.week-review .dates button { margin: 0 }
+.dates button:first-child svg { transform: rotate(180deg) }
+.week-headline { margin: 0 0 12px; text-align: center; font-size: .86rem }
+.week-review .weekly-list { border-block: 1px solid var(--line); padding: 6px 0 }
+.week-review .note { margin: 0 0 16px }
+.week-review h3 { margin-top: 19px }
+.finished li { display: flex; gap: 10px; padding: 5px 0; font-size: .95rem }
+.finished svg { color: var(--green); margin-top: 2px }
+.finished small { display: block; margin-top: 1px }
+.week-links { display: flex; justify-content: space-between; padding-top: 8px; border-top: 1px solid var(--line) }
+.weekly-list + .week-links { border-top: none; margin-top: 2px }
+.plan-heading { margin: 21px 0 5px }
+.plan-heading h3 { margin: 0 }
+.plan-heading .plain { font-size: .84rem }
+.plan-fields { display: grid; gap: 8px; margin: 14px 0 10px }
+.plan-fields label {
+  display: flex; align-items: center; margin: 0; gap: 6px;
+  font-size: .93rem; font-weight: 500;
+}
+.plan-fields .stamp { width: 28px; margin-right: 3px }
+.plan-fields label span, .plan-fields select { width: 49%; margin: 0 0 0 auto }
+.plan-fields label span { display: grid; grid-template-columns: minmax(0,1fr) 45px; gap: 8px; align-items: center; font-size: .86rem; color: var(--muted) }
+.plan-fields input { margin-top: 0; color: var(--ink) }
+.plan-hint, .range { font-size: .86rem; margin: 5px 0 0 }
+@media (max-width: 959px) {
+  .session-actions { gap: 10px 15px }
+  .session-actions .primary { padding-inline: 17px }
+  .week-tools .plain { font-size: .84rem }
+}
+@media (max-width: 690px) {
+  .session-actions { flex-wrap: nowrap; gap: 14px; justify-content: space-between }
+  .session-actions:has(.step-note) { flex-direction: column; gap: 9px }
+  .session-actions .add-step { font-size: .88rem; flex-shrink: 0 }
+  .session-actions .primary { font-size: .99rem; padding-inline: 8px; gap: 7px }
+  .step-note span { font-size: 1.19rem }
+  .manuscript .pace { margin: -7px 0 15px; font-size: .84rem }
+  .manuscript .time-summary + .pace { margin-top: 0 }
+  .week-tools { margin: 5px 0 -9px }
+  .week-links .plain { font-size: .84rem }
+  .weekly-list li { gap: 10px; padding: 7px 0 }
+  .weekly-list img { width: 32px }
+  .session-meta { gap: 10px }
+  .session-meta .writing-time { flex-basis: 43% }
+}
+@media (max-width: 375px) {
+  .session-actions { gap: 9px }
+  .session-actions .primary { font-size: .93rem; gap: 5px }
+  .session-actions .plain { font-size: .81rem; gap: 4px }
+  .session-meta { display: block }
+  .plan-fields .stamp { width: 21px }
+  .plan-fields label, .weekly-list strong, .weekly-list .row { font-size: .83rem }
+  .plan-fields label span { grid-template-columns: minmax(0,1fr) 37px; gap: 5px }
+  .plan-fields input, .plan-fields select { padding-inline: 5px }
+  .week-headline, .week-review .dates strong { font-size: .82rem }
+}
+
+/* Only show note and project filters when the writer asks for them. */
+.history > .row { flex-wrap: wrap; gap: 4px 12px }
+#find { display: inline-flex; align-items: center; gap: 6px }
+#filters { padding: 10px 0 14px; border-bottom: 1px solid var(--line) }
+#filters > div {
+  display: grid;
+  grid-template-columns: minmax(0,2fr) minmax(0,1.25fr) minmax(0,1fr) auto;
+  gap: 12px;
+}
+#filters input, #filters select { min-width: 0; margin: 0; text-overflow: ellipsis }
+#filters p { margin-top: 12px }
+@media (max-width: 820px) {
+  #filters > div { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 9px }
+  #filters input, #filters .plain { grid-column: 1 / -1 }
+  #filters select { padding-inline: 6px; font-size: .9rem }
+  #filters p { margin-top: 0 }
+}
+@media (max-width: 375px) {
+  #filters > div { grid-template-columns: minmax(0,1fr) }
+}

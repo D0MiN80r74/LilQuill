@@ -1,4 +1,4 @@
-import {TYPES, RANKS, TIME_MILESTONES, dayKey, milestoneDates, monthCalendar, totals} from './model.js?v=7';
+import {TYPES, RANKS, TIME_MILESTONES, dayKey, milestoneDates, monthCalendar, totals} from './model.js?v=11';
 import {icon} from './icons.js?v=4';
 import {escape, words, minutes, leaves} from './format.js';
 
@@ -69,6 +69,8 @@ export function dailyRecord(s, day) {
       ${stamp(l.type, true)}
       <div><strong>${l.type} · ${measure(l.type, l.n)}</strong>
         <small>${escape(projects.get(l.projectId) || 'Archived project')} · +${leaves(l.reward)}</small>
+        ${l.writingMinutes ? `<small>Writing time · ${minutes(l.writingMinutes)}</small>` : ''}
+        ${l.completedStep ? `<p class="finished-preview">${icon('check',15)}${escape(l.completedStep.text)}</p>` : ''}
         ${l.note ? `<p class="note">${escape(l.note)}</p>` : ''}
       </div>
     </li>`).join('')}</ul>

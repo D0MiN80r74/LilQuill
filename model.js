@@ -73,6 +73,46 @@ export function calendar(logs, now = new Date()) {
   return populateDays(weekOf(now), logs);
 }
 
+// Weeks use local calendar dates, even across clock changes and New Year.
+export function weekStart(day = dayKey(), offset = 0) {
+  const date = new Date(day + 'T12:00:00');
+  date.setDate(date.getDate() - (date.getDay() + 6) % 7 + offset * 7);
+  return dayKey(date);
+}
+
+export function weekReport(s, day = dayKey(), today = dayKey()) {
+  const days = calendar(s.logs, new Date(day + 'T12:00:00'));
+  const start = days[0].key;
+  const plan = s.weeklyPlans?.[start] ?? {};
+  const entries = days.flatMap(d => d.entries);
+  return {
+    days, start, plan, entries, data: totals(entries),
+    active: days.filter(d => d.sessions).length,
+    // A new default should never impose a target on a past week.
+    targetDays: plan.days ?? (start < weekStart(today) ? 0 : s.weekly),
+    targets: plan.targets ?? {}
+  };
+}
+
+export function weekMilestones(report, entry) {
+  const {days, active, targetDays, targets, data} = report;
+  const target = targets[entry.type];
+  return {
+    activity: !!target && data[entry.type] >= target && data[entry.type] - entry.n < target,
+    days: !!targetDays && active === targetDays &&
+      days.some(d => d.key === entry.day && d.sessions === 1)
+  };
+}
+
+export function draftPace(project, count, today = dayKey()) {
+  const remaining = project.goal - count;
+  if (!project.draftBy || remaining <= 0) return null;
+  // Use civil dates as day numbers. Include both today and the chosen date.
+  const days = (Date.parse(project.draftBy) - Date.parse(today)) / 86400000 + 1;
+  if (days <= 0) return {past:true};
+  return {days, perWeek: days <= 7 ? remaining : Math.ceil(remaining / days * 7)};
+}
+
 export function monthCalendar(logs, month) {
   const first = new Date(month + '-01T12:00:00');
   const last = new Date(first);
@@ -121,11 +161,16 @@ export function pauseTimer(timer, now = Date.now()) {
 }
 
 export function totals(logs) {
-  const result = {Writing: 0, Editing: 0, Planning: 0, Research: 0, sessions: logs.length, leaves: 0, best: 0};
+  const result = {Writing: 0, Editing: 0, Planning: 0, Research: 0, sessions: logs.length, leaves: 0, best: 0,
+    writingMinutes: 0, timedWords: 0};
   for (const log of logs) {
     result[log.type] += log.n;
     result.leaves += log.reward;
     if (log.type === 'Writing') result.best = Math.max(result.best, log.n);
+    if (log.type === 'Writing' && log.writingMinutes) {
+      result.writingMinutes += log.writingMinutes;
+      result.timedWords += log.n;
+    }
   }
   result.minutes = result.Editing + result.Planning + result.Research;
   return result;
@@ -220,7 +265,10 @@ export function finish(s, details) {
   s.books.push({
     ...details, projectId: s.activeId, date: new Date().toLocaleDateString(),
     day: dayKey(), words: stats.Writing, sessions: stats.sessions,
-    minutes: stats.minutes, editing: stats.Editing, planning: stats.Planning, research: stats.Research
+    minutes: stats.minutes, editing: stats.Editing, planning: stats.Planning, research: stats.Research,
+    ...(stats.writingMinutes ? {writingMinutes:stats.writingMinutes} : {}),
+    ...(current(s).draftBy ? {draftBy:current(s).draftBy} : {}),
+    ...(current(s).nextStep ? {nextStep:current(s).nextStep} : {})
   });
   s.books.at(-1).endpaper = gardenPrint(totals(s.logs), s.books.length, s.gardenKit?.choices, s.night);
   for (const log of logs) log.archived = true;
@@ -233,6 +281,8 @@ function validLog(l) {
   return l && TYPES.includes(l.type) && integer(l.n, 1) && nonempty(l.date)
     && optional(l.stamp, n => integer(n, 0, 8640000000000000))
     && optional(l.day, validDay) && optional(l.note, string)
+    && optional(l.writingMinutes, n => l.type === 'Writing' && integer(n, 1, 1440))
+    && optional(l.completedStep, validStep)
     && optional(l.archived, x => typeof x === 'boolean') && optional(l.reward, integer);
 }
 
@@ -240,13 +290,31 @@ function validBook(b) {
   return b && nonempty(b.title) && nonempty(b.date) && integer(b.words)
     && integer(b.sessions) && integer(b.minutes) && optional(b.day, validDay)
     && optional(b.dedication, string) && optional(b.author, string) && optional(b.research, integer)
+    && optional(b.writingMinutes, integer) && optional(b.draftBy, validDay) && optional(b.nextStep, validStep)
     && optional(b.endpaper, validPrint)
     && optional(b.color, color => string(color) && /^#[0-9a-f]{6}$/i.test(color));
 }
 
+function validStep(step) {
+  return step && TYPES.includes(step.type) && nonempty(step.text) && step.text.length <= 180;
+}
+
+function validPlans(plans) {
+  const record = value => value && typeof value === 'object' && !Array.isArray(value);
+  return record(plans) && Object.entries(plans).every(([start, plan]) =>
+    validDay(start) && start === weekStart(start) && record(plan)
+    && optional(plan.days, n => integer(n, 0, 7))
+    && optional(plan.focus, text => string(text) && text.length <= 180)
+    && optional(plan.reflection, text => string(text) && text.length <= 1000)
+    && optional(plan.targets, targets => record(targets) &&
+      Object.entries(targets).every(([type,n]) => TYPES.includes(type) &&
+        integer(n, 1, type === 'Writing' ? Number.MAX_SAFE_INTEGER : 10080))));
+}
+
 function validProject(p) {
   return p && nonempty(p.id) && nonempty(p.title) && integer(p.goal, 1)
-    && optional(p.timer, t => t && TIMED_TYPES.includes(t.type) && validDay(t.day)
+    && optional(p.draftBy, validDay) && optional(p.nextStep, validStep)
+    && optional(p.timer, t => t && TYPES.includes(t.type) && validDay(t.day)
       && string(t.note) && t.note.length <= 1000 && integer(t.elapsedMs)
       && (t.startedAt === null || integer(t.startedAt, 0, 8640000000000000)))
     && optional(p.timeGoals, goals => goals && typeof goals === 'object' && !Array.isArray(goals)
@@ -258,7 +326,8 @@ export function readJournal(raw) {
   if (!s || !nonempty(s.title) || !integer(s.goal, 1)
     || !Array.isArray(s.logs) || !s.logs.every(validLog)
     || !optional(s.books, a => Array.isArray(a) && a.every(validBook))
-    || !optional(s.weekly, n => integer(n, 1, 7))
+    || !optional(s.weekly, n => integer(n, 0, 7))
+    || !optional(s.weeklyPlans, validPlans)
     || !optional(s.gardenKit, validKit)
     || !optional(s.savedWords, a => Array.isArray(a) && a.every(w => nonempty(w) && w.length <= 80))
     || ![s.owned, s.placed].every(a => optional(a, list => Array.isArray(list) && list.every(string)))) {

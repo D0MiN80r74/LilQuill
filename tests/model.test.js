@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {
-  BACKUP, KEY, discoverySource, endpaper, selectGardenItem, activeLogs, calendar, dayKey, elapsed, finish, garden, newProject, pauseTimer,
+  BACKUP, KEY, draftPace, weekReport, weekStart, weekMilestones, discoverySource, endpaper, selectGardenItem, activeLogs, calendar, dayKey, elapsed, finish, garden, newProject, pauseTimer,
   milestoneDates, monthCalendar, persist, progress, readJournal, rewardFor, timeMilestone, totals, validDay, weekOf
 } from '../model.js';
 
@@ -158,7 +158,7 @@ test('the timer stays separate from logs and rewards until a session is saved', 
   assert.deepEqual(readJournal(JSON.stringify(s)),s);
   assert.deepEqual(garden(s),initial);
   assert.throws(() => finish(s, {}), /timer/);
-  for (const invalid of [{type:'Writing'}, {elapsedMs:-2}, {day:'2026-13-33'}, {note:false}, {startedAt:'soon'}]) {
+  for (const invalid of [{type:'Other'}, {elapsedMs:-2}, {day:'2026-13-33'}, {note:false}, {startedAt:'soon'}]) {
     project.timer = {...timer, ...invalid};
     assert.throws(() => readJournal(JSON.stringify(s)));
   }
@@ -314,4 +314,83 @@ test('purchases debit once and never change historical receipts or a bound book'
   ]) assert.throws(()=>readJournal(JSON.stringify({...s,gardenKit:kit})),/Invalid journal/);
   s.books[1].endpaper.choices.seed = '<unknown>';
   assert.throws(()=>readJournal(JSON.stringify(s)),/Invalid journal/);
+});
+
+test('a weekly plan follows the dates of sessions across active and finished manuscripts', () => {
+  const s = readJournal(null);
+  const start = '2025-12-29';
+  assert.equal(weekStart('2026-01-04'),start);
+  assert.equal(weekStart('2026-01-04',1),'2026-01-05');
+  assert.equal(weekStart('2026-03-30',-1),'2026-03-23');
+  s.weeklyPlans = {
+    [start]:{days:2, targets:{Writing:600,Editing:60}, focus:'Polish chapter one'},
+    '2026-01-05':{days:0, targets:{}, reflection:'A week away'}
+  };
+  s.logs.push(log(500,'Writing',{day:start}),log(25,'Editing',{day:start}));
+  finish(s,{title:'First book'});
+  const item = log(35,'Editing',{projectId:s.activeId,day:'2026-01-04'});
+  s.logs.push(item);
+  const report = weekReport(s,item.day,'2026-01-06');
+  assert.equal(report.active,2);
+  assert.equal(report.data.Writing,500);
+  assert.equal(report.data.Editing,60);
+  assert.deepEqual(weekMilestones(report,item),{activity:true,days:true});
+  assert.equal(totals(activeLogs(s)).Writing,0);
+  const extra = {...item,n:10};
+  s.logs.push(extra);
+  assert.deepEqual(weekMilestones(weekReport(s,start),extra),{activity:false,days:false});
+  assert.equal(weekReport(s,'2026-01-06').targetDays,0);
+  assert.equal(weekReport(s,'2026-01-06').active,0);
+  assert.equal(weekReport(s,'2026-01-12','2026-01-12').targetDays,3);
+  assert.equal(weekReport(s,'2026-01-12','2026-01-30').targetDays,0);
+  assert.deepEqual(readJournal(JSON.stringify(s)),s);
+});
+
+test('the draft pace uses inclusive calendar days and never changes progress', () => {
+  const project = {goal:50000,draftBy:'2026-04-04'};
+  assert.deepEqual(draftPace(project,17000,'2026-03-22'),{days:14,perWeek:16500});
+  assert.deepEqual(draftPace(project,49990,'2026-04-04'),{days:1,perWeek:10});
+  assert.deepEqual(draftPace(project,17000,'2026-04-05'),{past:true});
+  assert.equal(draftPace(project,50001,'2026-04-05'),null);
+  assert.equal(draftPace({goal:100},30,'2026-04-05'),null);
+  assert.equal(progress(project,totals([log(17000)])).wordPercent,34);
+});
+
+test('writing duration is optional and only timed words contribute to hourly pace', () => {
+  const s = readJournal(null);
+  const step = {type:'Writing', text:'Finish the letter'};
+  s.logs.push(log(400),log(500),log(15,'Planning'));
+  const before = garden(s);
+  Object.assign(s.logs[1],{writingMinutes:25,completedStep:step});
+  const {all, balance, growth} = garden(s);
+  assert.equal(all.Writing,900);
+  assert.equal(all.timedWords,500);
+  assert.equal(all.writingMinutes,25);
+  assert.equal(all.minutes,15);
+  assert.equal(balance,before.balance);
+  assert.equal(growth,before.growth);
+  Object.assign(s.projects[0],{draftBy:'2026-09-12',nextStep:step});
+  finish(s,{title:'The letter'});
+  assert.equal(s.books[0].writingMinutes,25);
+  assert.equal(s.books[0].nextStep.text,step.text);
+  assert.equal(s.projects[0].nextStep,undefined);
+  assert.equal(s.projects[0].draftBy,undefined);
+  assert.deepEqual(readJournal(JSON.stringify(s)),s);
+});
+
+test('backups validate optional plans, next steps, date and duration fields', () => {
+  for (const plan of [{days:8},{days:-1},{targets:{Writing:0}},{targets:{Other:20}},
+    {targets:{Research:1.5}},{focus:false},{reflection:'a'.repeat(1001)},null]) {
+    assert.throws(()=>readJournal(JSON.stringify({...old,weeklyPlans:{'2026-05-11':plan}})));
+  }
+  assert.throws(()=>readJournal(JSON.stringify({...old,weeklyPlans:{'2026-05-12':{days:2}}})));
+  const s = readJournal(null);
+  for (const extra of [{draftBy:'2026-02-30'},{nextStep:{type:'Writing',text:''}},
+    {nextStep:{type:'Typos',text:'A note'}}]) {
+    assert.throws(()=>readJournal(JSON.stringify({...s,projects:[{...s.projects[0],...extra}]})));
+  }
+  for (const entry of [log(200,'Writing',{writingMinutes:0}),log(200,'Writing',{writingMinutes:1441}),
+    log(30,'Editing',{writingMinutes:30}),log(12,'Research',{completedStep:{type:'A',text:'B'}})]) {
+    assert.throws(()=>readJournal(JSON.stringify({...s,logs:[entry]})));
+  }
 });

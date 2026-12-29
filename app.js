@@ -1,15 +1,17 @@
 import {
-  KEY, TYPES, TIMED_TYPES, STAGES, activeLogs, calendar, current, dayKey, finish, garden, newProject, persist,
+  KEY, TYPES, TIMED_TYPES, STAGES, activeLogs, current, dayKey, finish, garden, newProject, persist,
+  weekReport, weekStart, weekMilestones,
   monthCalendar, pauseTimer, progress, readJournal, rewardFor, selectGardenItem, selectProject, sessionDay, timeMilestone, totals, validDay
-} from './model.js?v=7';
-import {views, bindThesaurus, action, covers, cover, dateLabel, stats, projectProgress, timeGoalFields} from './views.js?v=10';
+} from './model.js?v=11';
+import {views, bindThesaurus, bindHistory, action, covers, cover, dateLabel, stats, projectProgress, timeGoalFields} from './views.js?v=11';
+import {dayOptions, planFields, reflectionFields, reviewPanel, sessionStep, stepFields} from './planning.js?v=11';
 import {escape, num, leaves, minutes, words, percent} from './format.js';
 import {icon} from './icons.js?v=4';
-import {dailyRecord, flowers, milestoneRecord, monthView, stamp as flowerStamp} from './activity.js?v=7';
-import {clockText, displayTimer, timerView} from './stopwatch.js?v=7';
+import {dailyRecord, flowers, milestoneRecord, monthView, stamp as flowerStamp} from './activity.js?v=11';
+import {clockText, displayTimer, timerView} from './stopwatch.js?v=11';
 import {art} from './landscape.js?v=7';
 import {CATALOG} from './cultivation.js?v=7';
-import {herbarium, cabinet, visitorRecord, itemRecord, bookGarden, journalCover} from './garden.js?v=7';
+import {herbarium, cabinet, visitorRecord, itemRecord, bookGarden, journalCover} from './garden.js?v=11';
 
 const $ = selector => document.querySelector(selector);
 const main = $('main');
@@ -37,6 +39,7 @@ function render() {
   const subview = page === 'garden' && (section === 'herbarium' ? herbarium : section === 'cabinet' ? cabinet : null);
   main.innerHTML = subview ? subview(state, growth, which) : views[page](state, growth, selectedMonth);
   displayTimer(current(state));
+  if (page === 'journal') bindHistory(main, state);
   if (page === 'thesaurus') bindThesaurus(main, state.savedWords ?? [], savedWords =>
     save({...state, savedWords}), notify);
   document.title = (main.querySelector('h1')?.textContent || page) + ' · LilQuill';
@@ -143,7 +146,8 @@ function showTimer() {
 function startTimer() {
   const form = new FormData($('dialog form'));
   const type = form.get('type');
-  if (current(state).timer || !TIMED_TYPES.includes(type) || form.get('amount') || form.get('date') !== dayKey()) return;
+  if (current(state).timer || !TYPES.includes(type) || form.get('amount') || form.get('date') !== dayKey()
+    || form.get('writingMinutes') || form.get('done') || form.get('step')?.trim()) return;
   const next = structuredClone(state);
   current(next).timer = {type, day:dayKey(), startedAt:Date.now(), elapsedMs:0, note:form.get('note')};
   if (commit(next)) showTimer();
@@ -170,19 +174,26 @@ function discardTimer() {
 }
 
 function logSession(initialDate = dayKey(), timer) {
+  const project = current(state);
+  const initialType = timer?.type ?? (initialDate === dayKey() ? project.nextStep?.type : null) ?? 'Writing';
   const choices = `<fieldset class="types"><legend class="sr">Activity</legend>${TYPES.map(type =>
-      `<label><input type="radio" name="type" value="${type}" ${type === 'Writing' ? 'checked' : ''}>
+      `<label><input type="radio" name="type" value="${type}" ${type === initialType ? 'checked' : ''}>
         <span>${icon(type.toLowerCase(), 17)}${type}</span></label>`).join('')}</fieldset>`;
-  modal(timer ? 'Review ' + timer.type.toLowerCase() : 'Log session', `<p class="subtitle">${escape(state.title)}</p>
-    ${timer ? `<input type="hidden" name="type" value="${timer.type}">
-      <p>Timer paused at ${clockText(timer)}. Check the whole minutes before saving.</p>` : choices}
+  modal(timer ? 'Review session' : 'Log session', `<p class="subtitle">${escape(state.title)}</p>
+    ${timer ? `<p>Timer paused at ${clockText(timer)}. Choose the activity that best fits the work you did.</p>
+      <label>Activity for this session<select name="type">${TYPES.map(type =>
+        `<option ${type === initialType ? 'selected' : ''}>${type}</option>`).join('')}</select></label>` : choices}
     <div class="amount-label"><label id="unit" for="amount">Words written</label>
       <button type="button" class="link" hidden data-action="startTimer">Start timer</button>
     </div>
     <input name="amount" id="amount" type="number" min="1" max="100000" step="1" inputmode="numeric" required autofocus>
-    <label>Session date<input name="date" type="date" required max="${dayKey()}" value="${initialDate}"></label>
-    <label>Note <small>(optional)</small><textarea name="note" rows="2" maxlength="1000" placeholder="Where did you leave off?">${escape(timer?.note)}</textarea></label>`,
-  ({type, amount, date, note}) => {
+    <div class="session-meta">
+      <label>Session date<input name="date" type="date" required max="${dayKey()}" value="${initialDate}"></label>
+      <label class="writing-time">Minutes <small>(optional)</small><input name="writingMinutes" type="number" step="1" min="1" max="1440" inputmode="numeric"></label>
+    </div>
+    <label>Note <small>(optional)</small><textarea name="note" rows="2" maxlength="1000">${escape(timer?.note)}</textarea></label>
+    ${sessionStep(project,initialType)}`,
+  ({type, amount, date, note, writingMinutes, done, step, stepType}) => {
     const n = Number(amount);
     const writing = type === 'Writing';
     if (!TYPES.includes(type) || !Number.isInteger(n) || n < 1 || n > (writing ? 100000 : 1440)) {
@@ -194,8 +205,19 @@ function logSession(initialDate = dayKey(), timer) {
     if (timer) delete current(next).timer;
     const stamp = date === dayKey() ? new Date() : new Date(date + 'T12:00:00');
     const reward = rewardFor(type, n);
-    next.logs.push({n, type, reward, projectId: state.activeId, date: stamp.toLocaleDateString(),
-      stamp: stamp.getTime(), day: date, note: note.trim()});
+    const entry = {n, type, reward, projectId: state.activeId, date: stamp.toLocaleDateString(),
+      stamp: stamp.getTime(), day: date, note: note.trim()};
+    if (writing && writingMinutes) {
+      entry.writingMinutes = Number(writingMinutes);
+      if (!Number.isInteger(entry.writingMinutes) || entry.writingMinutes < 1 || entry.writingMinutes > 1440)
+        return error('Enter 1 to 1,440 whole minutes or leave the duration blank.');
+    }
+    if (done && project.nextStep) {
+      entry.completedStep = project.nextStep;
+      delete current(next).nextStep;
+    }
+    if (step.trim() && !current(next).nextStep) current(next).nextStep = {type:stepType, text:step.trim()};
+    next.logs.push(entry);
     const after = garden(next);
     const grown = after.stage > before.stage;
     const flower = after.specimens.find((p, i) => p.earned && !before.specimens[i].earned);
@@ -204,13 +226,13 @@ function logSession(initialDate = dayKey(), timer) {
     const target = writing ? state.goal : current(next).timeGoals?.[type];
     const reached = target && data[type] - n < target && data[type] >= target;
     const milestone = !writing && timeMilestone(before.all[type], after.all[type]);
-    const week = calendar(next.logs);
-    const weeklyGoal = week.some(day => day.key === date && day.sessions === 1)
-      && week.filter(day => day.sessions).length === next.weekly;
+    const weekly = weekMilestones(weekReport(next,date),entry);
     const headline = (reached && (writing ? 'Word goal reached!' : type + ' time goal reached!'))
+      || (weekly.activity && `Weekly ${type.toLowerCase()} goal reached!`)
       || (milestone && `${type} milestone · ${minutes(milestone)}`)
       || (before.rank !== after.rank && after.rank)
-      || (weeklyGoal && 'Weekly goal reached!')
+      || (weekly.days && 'Weekly goal reached!')
+      || (entry.completedStep && 'One step finished')
       || (grown && `Wild rose · ${STAGES[after.stage].name}`)
       || (flower && `${flower.name} collected`)
       || `A ${flowers[type].toLowerCase()} for ${type.toLowerCase()}`;
@@ -227,6 +249,8 @@ function logSession(initialDate = dayKey(), timer) {
       summary = minutes(data[type]) + ' on this draft';
     }
     const detail = [credited + (writing ? '' : ' ' + type.toLowerCase()), summary, '+' + leaves(reward),
+      entry.completedStep && headline !== 'One step finished' && 'Step finished',
+      reached && weekly.activity && 'Weekly goal met',
       arrivals.length && arrivals.map(v => v.name).join(' and ') + ' discovered'].filter(Boolean).join(' · ');
     if (!commit(next, {type, day:date, headline, detail, visitor:arrivals.at(-1)})) return;
     document.querySelector(`[data-day="${date}"] .bouquet`)?.classList.add('new-flower');
@@ -238,24 +262,47 @@ function logSession(initialDate = dayKey(), timer) {
     $('#unit').textContent = writing ? 'Words written' : 'Minutes spent ' +
       (type === 'Research' ? 'researching' : type.toLowerCase());
     $('#amount').max = writing ? 100000 : 1440;
+    $('.writing-time').hidden = !writing;
+    $('[name=writingMinutes]').disabled = !writing;
+    if (!$('[name=step]').value.trim()) $('[name=stepType]').value = type;
     $('dialog textarea').placeholder = {
       Writing: 'Where did you leave off?', Editing: 'Which passage did you refine?',
       Planning: 'What did you decide?', Research: 'What did you discover?'
     }[type];
   };
+  setUnit(initialType);
+  const done = $('dialog [name=done]');
+  if (done) done.onchange = () => {
+    $('.session-step details').hidden = !done.checked;
+  };
   if (timer) {
-    setUnit(timer.type);
-    if (timer.elapsedMs >= 60000 && timer.elapsedMs <= 86400000) {
-      $('#amount').value = Math.round(timer.elapsedMs / 60000);
-    }
+    const duration = $('[name=writingMinutes]');
+    const amount = $('#amount');
+    let typedWords = '';
+    let time = timer.elapsedMs >= 60000 && timer.elapsedMs <= 86400000 ? Math.round(timer.elapsedMs / 60000) : '';
+    if (initialType === 'Writing') duration.value = time;
+    else amount.value = time;
+    // Never reinterpret a number of words as minutes when changing activity.
+    $('dialog [name=type]').onchange = event => {
+      if (duration.disabled) time = amount.value;
+      else {
+        typedWords = amount.value;
+        time = duration.value;
+      }
+      setUnit(event.target.value);
+      duration.value = time;
+      amount.value = duration.disabled ? time : typedWords;
+    };
     return;
   }
   const updateStart = () => {
-    const canStart = !current(state).timer && $('dialog input:checked').value !== 'Writing'
-      && $('dialog input[type=date]').value === dayKey() && !$('#amount').value;
+    const fields = new FormData($('dialog form'));
+    const canStart = !project.timer && fields.get('date') === dayKey() && !fields.get('amount')
+      && !fields.get('writingMinutes') && !fields.get('done') && !fields.get('step').trim();
     $('[data-action=startTimer]').hidden = !canStart;
   };
   $('dialog form').oninput = updateStart;
+  updateStart();
   $('.types').onchange = event => {
     setUnit(event.target.value);
     $('#amount').value = '';
@@ -285,6 +332,8 @@ function editProject(create, goalsOnly = false) {
     ${goalsOnly ? `<p class="subtitle">${escape(state.title)}</p>` :
       `<label>Manuscript title<input name="title" required value="${create ? '' : escape(state.title)}" autofocus></label>`}
     <label>Word goal<input name="goal" type="number" min="1" step="1" max="9007199254740991" inputmode="numeric" required value="${create ? 80000 : state.goal}"></label>
+    <label>Draft target date <small>(optional)</small><input name="draftBy" type="date" max="9999-12-31" value="${create ? '' : current(state).draftBy ?? ''}"></label>
+    <p class="plan-hint">See a suggested writing pace. You can change the date any time.</p>
     ${timeGoalFields(targets, goalsOnly || !!targets)}
     ${create || goalsOnly ? '' : '<button type="button" class="link" data-action="finish">Finish manuscript ' + icon('arrow', 16) + '</button>'}`,
   form => {
@@ -297,6 +346,8 @@ function editProject(create, goalsOnly = false) {
       Object.assign(current(next), {title, goal});
       selectProject(next, next.activeId);
     }
+    if (form.draftBy) current(next).draftBy = form.draftBy;
+    else delete current(next).draftBy;
     const timeGoals = {};
     for (const type of TIMED_TYPES) {
       const total = Number(form[type + 'Hours']) * 60 + Number(form[type + 'Minutes']);
@@ -352,22 +403,80 @@ function showBook(index, fresh = false) {
     <p>Completed ${b.day ? dateLabel(b.day) : escape(b.date)}</p>
     ${b.dedication ? `<blockquote>${escape(b.dedication)}</blockquote>` : ''}
     ${stats([['Words', num(b.words)], ['Sessions', num(b.sessions)],
+      ...(b.writingMinutes ? [['Writing time', minutes(b.writingMinutes)]] : []),
       ...(split ? [['Editing', minutes(b.editing)], ['Planning', minutes(b.planning)]] : [['Editing & planning', minutes(b.minutes)]]),
       ...(b.research ? [['Research', minutes(b.research)]] : [])])}
+    ${b.nextStep ? `<p>Last bookmark · ${escape(b.nextStep.text)}</p>` : ''}
     <p class="reward">${icon('leaf', 16)} ${index === 0 ? 'California poppy · Nesting robin' : index === 2 ? 'Goldfinch' : 'Book finished'} · +100 leaves</p>
   </div>`);
 }
 
-function settings(weeklyOnly) {
-  modal(weeklyOnly ? 'Weekly goal' : 'Settings', `
-    <label>Days per week<select name="weekly">${[1,2,3,4,5,6,7].map(n =>
-      `<option ${n === state.weekly ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
-    <p>Each day you write, edit, plan or research counts once, Monday to Sunday. Rest days won’t affect your garden.</p>
-    ${weeklyOnly ? '' : `<label class="option"><input type="checkbox" name="night" ${state.night ? 'checked' : ''}>Evening theme</label>
-      <label class="option"><input type="checkbox" name="sound" ${state.sound ? 'checked' : ''}>Celebration chime</label>
-      <h3>Journal data</h3>${backupControls}`}`, form => {
-    const next = {...state, weekly: Number(form.weekly)};
-    if (!weeklyOnly) Object.assign(next, {night: !!form.night, sound: !!form.sound});
+function editStep() {
+  const step = current(state).nextStep;
+  modal('Next step', `<p class="subtitle">${escape(state.title)}</p>
+    ${stepFields(step)}
+    <p class="plan-hint">You’ll see this on Home. Log a session to mark it finished.</p>
+    ${step ? '<button class="plain" type="button" data-action="clearStep">Clear step</button>' : ''}`,
+  form => {
+    const text = form.step.trim();
+    if (!text) return error('Write a small step to come back to.');
+    const next = structuredClone(state);
+    current(next).nextStep = {type:form.stepType, text};
+    commit(next, 'Next step saved.');
+  }, 'Save next step');
+}
+
+function clearStep() {
+  const next = structuredClone(state);
+  delete current(next).nextStep;
+  commit(next,'Next step cleared.');
+}
+
+function showWeek(start = weekStart()) {
+  modal('Weekly review', reviewPanel(state, weekReport(state,start)));
+}
+
+function updatePlan(start, changes) {
+  const next = structuredClone(state);
+  next.weeklyPlans ??= {};
+  next.weeklyPlans[start] = {...next.weeklyPlans[start], ...changes};
+  return next;
+}
+
+function planWeek(start = weekStart(), fromReview = false) {
+  const upcoming = start > weekStart();
+  const report = weekReport(state,start);
+  const canCopy = upcoming && state.weeklyPlans?.[weekStart()]?.days !== undefined;
+  modal(upcoming ? 'Plan next week' : 'Plan this week', planFields(report, canCopy), form => {
+    const targets = {};
+    for (const type of TYPES) if (form[type]) targets[type] = Number(form[type]);
+    const next = updatePlan(start, {days:Number(form.weekly), targets, focus:form.focus.trim()});
+    if (commit(next, fromReview ? null : 'Weekly plan saved.') && fromReview) showWeek(start);
+  });
+}
+
+function copyGoals() {
+  const report = weekReport(state);
+  const fields = $('dialog form').elements;
+  fields.weekly.value = report.targetDays;
+  for (const type of TYPES) fields[type].value = report.targets[type] ?? '';
+  $('dialog [role=status]').textContent = 'This week’s goals copied. Save changes to keep them.';
+}
+
+function reflect(start) {
+  modal('A note to keep', reflectionFields(weekReport(state,start)), form => {
+    if (commit(updatePlan(start, {reflection:form.reflection.trim()}))) showWeek(start);
+  }, 'Save reflection');
+}
+
+function settings() {
+  modal('Settings', `
+    <label>Default days per week<select name="weekly">${dayOptions(state.weekly)}</select></label>
+    <p>Each active day counts once, Monday to Sunday. A plan you set for a particular week takes priority. Rest days won’t affect your garden.</p>
+    <label class="option"><input type="checkbox" name="night" ${state.night ? 'checked' : ''}>Evening theme</label>
+    <label class="option"><input type="checkbox" name="sound" ${state.sound ? 'checked' : ''}>Celebration chime</label>
+    <h3>Journal data</h3>${backupControls}`, form => {
+    const next = {...state, weekly:Number(form.weekly), night:!!form.night, sound:!!form.sound};
     commit(next, 'Preferences saved.');
   });
 }
@@ -405,6 +514,8 @@ function showSession(index) {
   const day = sessionDay(log);
   modal(log.type, `<p>${escape(name || 'Archived project')} · ${day ? dateLabel(day) : escape(log.date)}</p>
     <h3>${log.type === 'Writing' ? words(log.n) : minutes(log.n)} · +${leaves(log.reward)}</h3>
+    ${log.writingMinutes ? `<p>Writing time · ${minutes(log.writingMinutes)}</p>` : ''}
+    ${log.completedStep ? `<p class="finished-preview">${icon('check',16)}${escape(log.completedStep.text)}</p>` : ''}
     ${log.note ? `<p class="note">${escape(log.note)}</p>` : ''}`);
 }
 
@@ -450,7 +561,10 @@ const actions = {
   day: (_, button) => showDay(button.dataset.day), month: moveMonth,
   milestones: i => modal(TYPES[i] + ' milestones', milestoneRecord(state, TYPES[i])),
   goal: showGoal, goals: () => editProject(false, true),
-  settings: () => settings(false), weekly: () => settings(true),
+  settings, copyGoals, nextStep: editStep, clearStep,
+  weekly: (_, button) => planWeek(button.dataset.start || undefined, dialog.contains(button)),
+  reviewWeek: (_, button) => showWeek(button.dataset.start),
+  reflect: (_, button) => reflect(button.dataset.start),
   new: () => editProject(true), edit: () => editProject(false), projects: manuscripts,
   close: () => dialog.close(), finish: finishProject, book: i => showBook(i), session: showSession,
   stage: i => showPlant(STAGES[i]),

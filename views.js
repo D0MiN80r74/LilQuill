@@ -1,7 +1,8 @@
-import {gardenPage, journalCover} from './garden.js?v=7';
+import {gardenPage, journalCover} from './garden.js?v=11';
 import {art, landscape} from './landscape.js?v=7';
-import {dayButton, monthView} from './activity.js?v=7';
-import {STAGES, TIMED_TYPES, TYPES, activeLogs, calendar, current, dayKey, monthCalendar, progress, sessionDay, totals} from './model.js?v=7';
+import {thisWeek, nextStepButton, writingStats, paceNote} from './planning.js?v=11';
+import {monthView} from './activity.js?v=11';
+import {STAGES, TIMED_TYPES, TYPES, activeLogs, weekReport, current, dayKey, monthCalendar, progress, sessionDay, totals} from './model.js?v=11';
 import {icon, divider} from './icons.js?v=4';
 import {thesaurus, bindThesaurus} from './thesaurus.js?v=10';
 import {escape, num, words, minutes, percent} from './format.js';
@@ -12,6 +13,70 @@ const logButton = `<button class="primary" data-action="log">${icon('plus')}Log 
 const dateLabel = day => new Date(day + 'T12:00:00').toLocaleDateString('en-GB', {
   day: 'numeric', month: 'short', year: 'numeric'
 });
+
+function sessionSearch(s) {
+  if (!s.logs.length) return '<h2>Session history</h2>';
+  const options = [...s.projects.map(p => [p.id,p.title]), ...s.books.map(b => [b.projectId,b.title+' · Finished'])];
+  return `<div class="row"><h2>Session history</h2>
+    <button class="plain" id="find" aria-expanded="false" aria-controls="filters">${icon('research',17)}Find sessions</button>
+    </div>
+    <form id="filters" role="search" aria-label="Session history" hidden>
+      <div>
+        <input type="search" name="query" aria-label="Search notes, steps and titles" placeholder="Search notes, steps and titles" autocomplete="off">
+        <select name="manuscript" aria-label="Filter by manuscript"><option value="">All manuscripts</option>
+          ${options.map(([id,title]) => `<option value="${escape(id)}">${escape(title)}</option>`).join('')}</select>
+        <select name="activity" aria-label="Filter by activity"><option value="">All activities</option>
+          ${TYPES.map(type=>`<option>${type}</option>`).join('')}</select>
+        <button class="plain" type="button">Clear filters</button>
+      </div>
+      <p role="status"></p>
+    </form>`;
+}
+
+export function bindHistory(main,s) {
+  const form = main.querySelector('#filters');
+  if (!form) return;
+  const toggle = main.querySelector('#find');
+  const rows = main.querySelectorAll('.history .sessions li');
+  const names = new Map([...s.projects.map(p => [p.id,p.title]), ...s.books.map(b => [b.projectId,b.title])]);
+  const fold = text => text.toLowerCase().normalize('NFD').replace(/\p{M}/gu,'');
+  const entries = [...rows].map(row => {
+    const log = s.logs[row.querySelector('button').dataset.index];
+    return {row, log, text:fold([log.note,log.completedStep?.text,names.get(log.projectId)].join(' '))};
+  });
+  const filter = () => {
+    const {query, manuscript, activity} = form.elements;
+    const terms = fold(query.value).trim().split(/\s+/);
+    const matches = [];
+    for (const {row,log,text} of entries) {
+      row.hidden = !!((manuscript.value && log.projectId !== manuscript.value)
+        || (activity.value && log.type !== activity.value) || !terms.every(term => text.includes(term)));
+      if (!row.hidden) matches.push(log);
+    }
+    const data = totals(matches);
+    const amounts = TYPES.filter(type => data[type]).map(type =>
+      type === 'Writing' ? words(data[type]) : minutes(data[type])+' '+type.toLowerCase());
+    form.querySelector('[role=status]').textContent = data.sessions
+      ? [data.sessions+(data.sessions === 1 ? ' session' : ' sessions'), ...amounts].join(' · ')
+      : 'No sessions found. Try a different word or clear the filters.';
+  };
+  form.oninput = filter;
+  form.onsubmit = event => event.preventDefault();
+  const clear = () => {
+    form.reset();
+    filter();
+  };
+  form.querySelector('button').onclick = clear;
+  toggle.onclick = () => {
+    form.hidden = !form.hidden;
+    toggle.setAttribute('aria-expanded',String(!form.hidden));
+    if (form.hidden) clear();
+    else {
+      filter();
+      form.elements.query.focus();
+    }
+  };
+}
 
 function sessionList(s, limit) {
   const projects = new Map(s.projects.map(p => [p.id, p.title]));
@@ -29,28 +94,12 @@ function sessionList(s, limit) {
     return `<li><button data-action="session" data-index="${log.index}">
       <span class="symbol ${log.type.toLowerCase()}">${icon(log.type.toLowerCase())}</span>
       <span class="session-name">${log.type}<small>${escape(date)}${limit && log.projectId === s.activeId ? '' : ' · ' + escape(projects.get(log.projectId) || 'Archived project')}</small>
+        ${log.completedStep ? `<span class="finished-preview">${icon('check',14)}${escape(log.completedStep.text)}</span>` : ''}
         ${log.note ? `<span class="note-preview">${escape(log.note)}</span>` : ''}
       </span>
       <span class="amount">${amount}</span>${icon('right', 15)}
     </button></li>`;
   }).join('')}</ul>`;
-}
-
-function thisWeek(s) {
-  const days = calendar(s.logs);
-  const done = days.filter(d => d.sessions).length;
-  const weekly = done >= s.weekly ? `${done} ${done === 1 ? 'day' : 'days'} · Goal met` : `${done} of ${s.weekly} days`;
-  const sum = key => days.reduce((t, d) => t + d[key], 0);
-  const summary = TYPES.filter(type => sum(type)).map(type =>
-    type === 'Writing' ? words(sum(type)) : minutes(sum(type)) + ' ' + type.toLowerCase());
-  return `<section class="week">
-    <div class="row"><h2>This week</h2>
-      <button class="link" data-action="weekly" aria-label="Weekly goal, ${weekly}">
-        ${weekly} ${icon('edit', 15)}</button>
-    </div>
-    <ol class="days">${days.map(day => `<li>${dayButton(day, true)}</li>`).join('')}</ol>
-    <p class="week-note">${done ? summary.map(item => `<span>${item}</span>`).join(' · ') : 'Writing, editing, planning and research all count.'}</p>
-  </section>`;
 }
 
 function wordBar(count, goal) {
@@ -78,7 +127,9 @@ export function projectProgress(s) {
     <div class="row goal-section"><h3>Word goal</h3><strong>${escape(percent(wordPercent))}</strong></div>
     ${wordBar(data.Writing, s.goal)}
     <p class="word-caption">${num(data.Writing)} of ${words(s.goal)} · ${remaining > 0 ? num(remaining) + ' to go' : 'Goal met'}</p>
-    <div class="row goal-section"><h3>Time logged</h3><strong>${minutes(data.minutes)}</strong></div>
+    ${paceNote(current(s),data.Writing)}
+    ${writingStats(data)}
+    <div class="row goal-section"><h3>Time logged</h3><strong>${minutes(data.minutes + data.writingMinutes)}</strong></div>
     <dl class="breakdown">${time.map(({type, logged, target}) => {
       const sessions = logs.filter(l => l.type === type).length;
       const duration = minutes(logged) + (target ? ' of ' + minutes(target) : '');
@@ -122,7 +173,8 @@ function home(s, {stage, print}) {
         <button class="percent" data-action="goal" aria-label="${escape(percent(wordPercent))} of word goal. View progress" title="View manuscript progress">${escape(percent(wordPercent))} ${icon('info', 16)}</button></div>
       <div class="meter">${wordBar(data.Writing, s.goal)}</div>
       ${timeSummary(time)}
-      ${logButton}
+      ${paceNote(current(s),data.Writing)}
+      <div class="session-actions">${logButton}${nextStepButton(s)}</div>
     </div>
     <a class="plate ${plant.image}" href="#garden">
       ${print.sessions || s.gardenKit ? landscape(print) : `<img src="./assets/${plant.image}.webp" alt="">
@@ -154,6 +206,7 @@ function journal(s, {all}, monthKey = dayKey().slice(0,7)) {
   const today = dayKey();
   const thisMonth = monthCalendar(s.logs, today.slice(0, 7));
   const month = totals(thisMonth.flatMap(day => day.entries));
+  const week = weekReport(s).data;
   const daily = thisMonth.find(day => day.key === today);
   return `<div class="page-title"><div class="journal-title">
     ${s.gardenKit?.choices.cover ? `<button data-action="cover" aria-label="View journal cover">${journalCover(s.gardenKit.choices.cover)}</button>` : ''}
@@ -173,15 +226,16 @@ function journal(s, {all}, monthKey = dayKey().slice(0,7)) {
         </section>
         <section class="record">
           <div class="row"><h2>Writing record</h2><select id="period" aria-label="Statistics period">
-            <option value="all">All time</option><option value="month">This month</option><option value="today">Today</option><option value="project">This project</option></select></div>
-          ${Object.entries({all, month, today: daily, project}).map(([period, data]) => `<div data-period="${period}" ${period === 'all' ? '' : 'hidden'}>${stats([
+            <option value="all">All time</option><option value="month">This month</option><option value="week">This week</option><option value="today">Today</option><option value="project">This project</option></select></div>
+          ${Object.entries({all, month, week, today: daily, project}).map(([period, data]) => `<div data-period="${period}" ${period === 'all' ? '' : 'hidden'}>${stats([
             ['Words', num(data.Writing)], ['Sessions', num(data.sessions)], ['Editing', minutes(data.Editing)],
             ['Planning', minutes(data.Planning)], ['Research', minutes(data.Research)], ['Best word count', num(data.best)]
-          ])}</div>`).join('')}
+          ])}${writingStats(data)}</div>`).join('')}
+          <button class="link review-record" data-action="reviewWeek">Weekly review ${icon('arrow',16)}</button>
         </section>
       </div>
     </div>
-    <section class="history"><h2>Session history</h2>${sessionList(s)}</section>`;
+    <section class="history">${sessionSearch(s)}${sessionList(s)}</section>`;
 }
 
 export const covers = {'#394e40': 'Forest', '#874a3d': 'Russet', '#3e5069': 'Indigo', '#704454': 'Plum', '#816330': 'Ochre'};
