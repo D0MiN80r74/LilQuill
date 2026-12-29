@@ -1,4 +1,4 @@
-import {adjustKit, discoveries, gardenPrint, itemFor, validKit, validPrint} from './cultivation.js?v=13';
+import {adjustKit, discoveries, gardenPrint, itemFor, nextAlternate, validKit, validPrint} from './cultivation.js?v=14';
 
 // The lq2 record is extended in place. Preserve unrecognised fields and purchase
 // arrays so moving to the journal never spends (or refunds) historical leaves.
@@ -113,7 +113,7 @@ function flowerKey(f) {
 function validFlowers(s, active, books) {
   const seen = new Set();
   return Array.isArray(s.goalFlowers) && s.goalFlowers.every(f => {
-    if (!f || !integer(f.target, 1)) return false;
+    if (!f || !integer(f.target, 1) || !optional(f.alternate, value => typeof value === 'boolean')) return false;
     const key = flowerKey(f);
     if (seen.has(key)) return false;
     seen.add(key);
@@ -135,6 +135,7 @@ export function collectGoals(s, day = dayKey()) {
     const flower = {...scope, type, target};
     const key = flowerKey(flower);
     if (seen.has(key)) return;
+    if (nextAlternate(s.goalFlowers)) flower.alternate = true;
     s.goalFlowers.push(flower);
     seen.add(key);
   }
@@ -244,7 +245,7 @@ export function garden(s) {
   const growth = all.Writing + 10 * all.minutes;
   const stage = STAGES.findLastIndex(item => item.at <= growth);
   const rank = RANKS.findLast(([n]) => n <= all.Writing)?.[1] || 'New writer';
-  const print = gardenPrint(all, s.books.length, s.gardenKit?.choices, s.night, s.goalFlowers.length);
+  const print = gardenPrint(all, s.books.length, s.gardenKit?.choices, s.night, s.goalFlowers, s.logs.at(-1));
   return {all, balance, growth, stage, rank, print, ...discoveries(print)};
 }
 
@@ -331,7 +332,7 @@ export function finish(s, details) {
     ...(current(s).draftBy ? {draftBy:current(s).draftBy} : {}),
     ...(current(s).nextStep ? {nextStep:current(s).nextStep} : {})
   });
-  s.books.at(-1).endpaper = gardenPrint(totals(s.logs), s.books.length, s.gardenKit?.choices, s.night, s.goalFlowers.length);
+  s.books.at(-1).endpaper = gardenPrint(totals(s.logs), s.books.length, s.gardenKit?.choices, s.night, s.goalFlowers, s.logs.at(-1), true);
   for (const log of logs) log.archived = true;
   s.projects = s.projects.filter(p => p.id !== s.activeId);
   if (s.projects.length) selectProject(s, s.projects[0].id);

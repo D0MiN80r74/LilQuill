@@ -2,16 +2,16 @@ import {
   KEY, TYPES, TIMED_TYPES, STAGES, activeLogs, current, dayKey, finish, garden, newProject, persist,
   weekReport, weekStart, weekMilestones, collectGoals,
   monthCalendar, pauseTimer, progress, readJournal, rewardFor, selectGardenItem, selectProject, sessionDay, timeMilestone, totals, validDay
-} from './model.js?v=13';
-import {views, bindThesaurus, bindHistory, action, covers, cover, dateLabel, stats, projectProgress, timeGoalFields} from './views.js?v=13';
-import {dayOptions, planFields, reflectionFields, reviewPanel, sessionStep, stepFields} from './planning.js?v=13';
+} from './model.js?v=14';
+import {views, bindThesaurus, bindHistory, action, covers, cover, dateLabel, stats, projectProgress, timeGoalFields} from './views.js?v=14';
+import {dayOptions, planFields, reflectionFields, reviewPanel, sessionStep, stepFields} from './planning.js?v=14';
 import {escape, num, leaves, minutes, words, percent} from './format.js';
 import {icon} from './icons.js?v=4';
-import {dailyRecord, flowers, milestoneRecord, monthView, stamp as flowerStamp} from './activity.js?v=13';
-import {clockText, displayTimer, timerView} from './stopwatch.js?v=13';
-import {art} from './landscape.js?v=13';
-import {CATALOG, goalFlower} from './cultivation.js?v=13';
-import {herbarium, cabinet, visitorRecord, flowerRecord, itemRecord, bookGarden, journalCover} from './garden.js?v=13';
+import {dailyRecord, flowers, milestoneRecord, monthView, stamp as flowerStamp} from './activity.js?v=14';
+import {clockText, displayTimer, timerView} from './stopwatch.js?v=14';
+import {art} from './landscape.js?v=14';
+import {CATALOG, goalFlower} from './cultivation.js?v=14';
+import {herbarium, cabinet, visitorsPage, visitorRecord, flowerRecord, itemRecord, bookGarden, journalCover} from './garden.js?v=14';
 
 const $ = selector => document.querySelector(selector);
 const main = $('main');
@@ -36,7 +36,8 @@ function render() {
   const growth = garden(state);
   $('.utilities').innerHTML = `<a class="balance" href="#garden/cabinet" aria-label="${leaves(growth.balance)}, open seed cabinet">
     ${icon('leaf', 19)}${leaves(growth.balance)}</a>${action('settings', 'Settings', 'settings', 22)}`;
-  const subview = page === 'garden' && (section === 'herbarium' ? herbarium : section === 'cabinet' ? cabinet : null);
+  const sections = {herbarium, cabinet, visitors:visitorsPage};
+  const subview = page === 'garden' && Object.hasOwn(sections, section) && sections[section];
   main.innerHTML = subview ? subview(state, growth, which) : views[page](state, growth, selectedMonth);
   displayTimer(current(state));
   if (page === 'journal') bindHistory(main, state);
@@ -224,6 +225,9 @@ function logSession(initialDate = dayKey(), timer) {
     const grown = after.stage > before.stage;
     const flower = after.specimens.find((p, i) => p.earned && !before.specimens[i].earned);
     const arrivals = after.visitors.filter((v, i) => v.earned && !before.visitors[i].earned);
+    const visitor = arrivals.filter(v => v.metric === type).sort((a,b) => b.at - a.at)[0] ?? arrivals.at(-1);
+    const visitorNotice = arrivals.length > 2 ? arrivals.length + ' visitors discovered'
+      : arrivals.map(v => v.name).join(' and ') + ' discovered';
     const data = totals(activeLogs(next));
     const target = writing ? state.goal : current(next).timeGoals?.[type];
     const reached = target && data[type] - n < target && data[type] >= target;
@@ -253,12 +257,12 @@ function logSession(initialDate = dayKey(), timer) {
     const detail = [credited + (writing ? '' : ' ' + type.toLowerCase()), summary, '+' + leaves(reward),
       entry.completedStep && headline !== 'One step finished' && 'Step finished',
       reached && weekly.activity && 'Weekly goal met',
-      blooms && (blooms === 1 ? goalFlower(first).name + ' in bloom' : blooms + ' goal flowers'),
-      arrivals.length && arrivals.map(v => v.name).join(' and ') + ' discovered'].filter(Boolean).join(' · ');
-    const discovery = arrivals.at(-1) ?? (blooms && goalFlower(first));
+      blooms && (blooms === 1 ? goalFlower(next.goalFlowers, first).name + ' in bloom' : blooms + ' goal flowers'),
+      visitor && visitorNotice].filter(Boolean).join(' · ');
+    const discovery = visitor ?? (blooms && goalFlower(next.goalFlowers, first));
     if (!commit(next, {type, day:date, headline, detail, discovery})) return;
     for (let i = first; i < first + blooms; i++) {
-      $('.plate .goal-flower.' + goalFlower(i).image)?.classList.add('opening');
+      $('.plate .goal-flower.' + goalFlower(next.goalFlowers, i).image)?.classList.add('opening');
     }
     document.querySelector(`[data-day="${date}"] .bouquet`)?.classList.add('new-flower');
     if (grown) $('.plate')?.classList.add('unfold');

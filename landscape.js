@@ -1,4 +1,4 @@
-import {discoveries, GOAL_FLOWERS, itemFor} from './cultivation.js?v=13';
+import {visibleVisitors, GOAL_FLOWERS, goalFlowerName, itemFor} from './cultivation.js?v=14';
 import {escape} from './format.js';
 
 export function art(key) {
@@ -26,13 +26,13 @@ const beds = {
   }
 };
 
-function border(goals, bed) {
+function border(goals, flowers, bed) {
   return GOAL_FLOWERS.slice(0,goals).map(({image}, i) => {
     if (!bed[image]) return '';
     const [centre, bottom, width, height, tilt] = bed[image];
     const rounds = Math.floor((goals - i - 1) / GOAL_FLOWERS.length);
     const scale = 1 + (bed === beds.front ? .32 : .14) * (1 - .6 ** rounds);
-    return layer(image, centre - width*scale/2, bottom, width*scale, height*scale, tilt, 'goal-flower');
+    return layer(flowers[i], centre - width*scale/2, bottom, width*scale, height*scale, tilt, 'goal-flower');
   }).join('');
 }
 
@@ -44,8 +44,8 @@ export function plantNames(p) {
 
 export function landscape(p) {
   const {Writing:w, Editing:e, Planning:plan, Research:r, books, choices, goals = 0} = p;
-  const {visitors} = discoveries(p);
-  const here = visitors.filter(v => v.earned && (v.kind !== 'evening' || p.night));
+  const here = visibleVisitors(p);
+  const flowers = p.version === 1 ? GOAL_FLOWERS.slice(0,goals).map(f => f.image) : p.flowers;
   const has = key => here.some(v => v.image === key);
   const pieces = [];
   const put = (...args) => pieces.push(layer(...args));
@@ -95,7 +95,7 @@ export function landscape(p) {
   if (books) put('poppy', 60, 10, 26, 30, 8);
   if (choices.seed) put(choices.seed, 9, 9, 25, 29, -5);
 
-  if (has('bee')) put('bee', mature ? (has('hummingbird') ? 8 : 34) : (mixed ? 45 : 64), mature ? 83 : 68, 10, 10, 6, 'hovering');
+  if (has('bee')) put('bee', mature ? (has('hummingbird') ? 8 : goals >= 5 ? 29 : 34) : (mixed ? 45 : 64), mature ? 83 : 68, 10, 10, 6, 'hovering');
   if (has('blue')) put('blue', 61, 78, 15, 15, 16, 'hovering');
   if (has('ladybird')) put('ladybird', 49, 18, 5, 5, -15);
   if (has('robin')) put('robin', 79, 11, 20, 20);
@@ -107,19 +107,28 @@ export function landscape(p) {
     put('honeybee', 87, 61, 6, 6, 18);
   }
   if (has('moth')) put('moth', 80, 68, 14, 14, 18, 'hovering');
+  if (has('dragonfly')) put('dragonfly', 60, 76, 20, 20, -14, 'hovering');
+  if (has('brimstone')) put('brimstone', 63, 78, 16, 16, 16, 'hovering');
+  if (has('admiral')) put('admiral', 63, 77, 17, 17, 14, 'hovering');
+  if (has('snail')) put('snail', 37, 12, 13, 13);
+  if (has('wren')) put('wren', 2, 14, 20, 20);
+  if (has('mouse')) put('mouse', 77, 13, 20, 20);
+  if (has('bluetit')) put('bluetit', 75, 13, 23, 23);
+  if (has('hedgehog')) put('hedgehog', 2, 12, 24, 24);
+  if (has('owl')) put('owl', 75, 14, 24, 26);
   if (has('firefly')) {
     for (const [x,y] of [[9,40],[57,49],[89,33]]) put('firefly', x, y, 4.3, 4.3, 0, 'flicker');
   }
-  const description = [...plantNames(p), ...GOAL_FLOWERS.slice(0,goals).map(f => f.name),
+  const description = [...plantNames(p), ...flowers.map(goalFlowerName),
     ...here.map(v => v.name)].join(', ');
   // The centre opens up at the edges as taller species arrive.
   const inset = `${goals >= 5 ? 7 : 0}% ${goals >= 2 ? 10 : 0}% 0 ${goals >= 7 ? 11 : 0}%`;
   return `<span class="landscape" aria-label="${escape(description)}" role="img">
     <span class="planting">
-      ${border(goals, beds.back)}
+      ${border(goals, flowers, beds.back)}
       <span class="canopy" style="inset:${inset}">${pieces.slice(0,base).join('')}</span>
       ${layer('moss', 0, 0, 100, 31)}
       <span class="canopy" style="inset:${inset}">${pieces.slice(base).join('')}</span>
-    </span>${border(goals, beds.front)}
+    </span>${border(goals, flowers, beds.front)}
   </span>`;
 }

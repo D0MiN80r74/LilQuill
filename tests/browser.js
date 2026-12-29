@@ -141,10 +141,10 @@ async function run(width, height) {
   await page.reload();
   await shot('progress');
   await nav('Garden');
-  assert.equal(await page.locator('.plates button:enabled').count(), 2);
   await shot('garden');
   await page.getByRole('link', {name:'Herbarium'}).click();
   assert.equal(await text('.plate-label h2'), 'Lavender');
+  assert.equal(await page.locator('.plates button:enabled').count(), 2);
   assert.equal(await page.locator('.specimen.found').count(), 4);
   await press('View journal entry');
   assert.match(await text('dialog h2'), /Planning/);
@@ -1012,6 +1012,72 @@ async function narrowLayouts() {
   console.log('Passed narrow layouts, long titles and over-goal counts');
 }
 
+async function gardenVariety(width,height) {
+  const page = await open(width,height);
+  const press = name => click(page,name);
+  const text = selector => page.locator(selector).innerText();
+  const weeks = ['2026-04-13','2026-04-20','2026-04-27','2026-05-04'];
+  const journal = {
+    title:'The Orchard Path', goal:50000, night:width<600,
+    weeklyPlans:Object.fromEntries(weeks.map(start=>[start,{days:1,
+      targets:{Writing:4000,Editing:120,Planning:90,Research:60}}])),
+    logs:weeks.flatMap(date=>[{type:'Writing',n:6500,date},{type:'Editing',n:600,date},
+      {type:'Planning',n:225,date},{type:'Research',n:300,date,note:'Birds of the wood'}])
+  };
+  await seed(page,JSON.stringify(journal));
+  await navigate(page,'Garden');
+  const plate = page.locator('.living-garden');
+  assert.equal(await plate.locator('.goal-flower').count(),10);
+  for (const key of ['crocus','lupin','anemone','salvia']) assert.ok(await plate.locator('.'+key).isVisible());
+  assert.equal(await plate.locator('.owl').count(),width<600 ? 1 : 0);
+  await capture(page,'second-bloom');
+  await press('Goal flowers 20 earned');
+  assert.match(await text('.flower-record'),/Crocus/);
+  await press('Earlier');
+  assert.match(await text('.flower-record'),/Wood anemone/);
+  assert.match(await text('.flower-record'),/Snowdrop/);
+  await press('Close');
+  await page.locator('a[href="#garden/visitors"]').click();
+  await page.locator('.visitor-grid').first().waitFor();
+  assert.equal(await page.locator('.visitor-grid .found').count(),12);
+  await capture(page,'visitor-collection');
+  await press('Tawny owl');
+  assert.match(await text('dialog'),/evening theme/);
+  await press('View journal entry');
+  assert.match(await text('dialog'),/Birds of the wood/);
+  await press('Close');
+  await press('Hedgehog');
+  assert.match(await text('dialog'),/40h of 75h editing/);
+  await press('Close');
+  await page.locator('.balance').click();
+  await page.locator('.catalog.seed').waitFor();
+  const lily = page.locator('.catalog button').filter({hasText:'Tiger lily'});
+  await lily.click();
+  assert.ok(await page.locator('.studies .tiger').isVisible());
+  await capture(page,'new-seed');
+  await press('Current');
+  assert.ok(await button(page,'Get for 280 leaves').isDisabled());
+  await press('Close');
+  assert.deepEqual(await read(page),journal);
+  await lily.click();
+  await press('Get for 280 leaves');
+  await page.reload();
+  assert.equal(await text('.balance'),'3,298 leaves');
+  const record = await read(page);
+  assert.equal(record.goalFlowers.length,20);
+  assert.equal(record.gardenKit.choices.seed,'tiger');
+  await navigate(page,'Home');
+  assert.ok(await page.locator('.plate .tiger').isVisible());
+  await log(page,'Research',5);
+  assert.equal(await text('.percent'),'52%');
+  await page.reload();
+  assert.equal((await read(page)).goalFlowers.length,20);
+  await capture(page,'garden-after-session');
+  await page.close();
+  console.log('Passed second set of goal flowers, visitors and new seed purchases',width);
+}
+
+
 async function goalGarden(width,height) {
   const page = await open(width,height);
   const press = name => click(page,name);
@@ -1051,8 +1117,8 @@ async function goalGarden(width,height) {
   await navigate(page,'Home');
   await log(page,'Research',10);
   assert.match(await text('#notice'),/Weekly research goal reached!/);
-  assert.match(await text('#notice'),/English daisy in bloom/);
-  assert.ok(await page.locator('.plate .daisy.opening').isVisible());
+  assert.match(await text('#notice'),/Wood anemone in bloom/);
+  assert.ok(await page.locator('.plate .anemone.opening').isVisible());
   if (width < 600) assert.equal(await page.evaluate(()=>document.getAnimations().length),0);
   await capture(page,'goal-reward');
   await page.reload();
@@ -1105,7 +1171,7 @@ async function livingGarden(width, height) {
   await capture(page,'garden-tracks');
   await milestones.click();
   await page.locator('.next-visitor').click();
-  assert.match(await text('dialog'),/Edit for 40 hours/);
+  assert.match(await text('dialog'),/34h of 40h editing/);
   await press('Close');
   await link('Herbarium');
   await capture(page,'herbarium');
@@ -1126,7 +1192,7 @@ async function livingGarden(width, height) {
   await page.locator('.shop-link').click();
   await page.locator('.catalog').waitFor();
   assert.equal(await page.locator('.catalog .landscape').count(),0);
-  assert.equal(await page.locator('.catalog img').count(),3);
+  assert.equal(await page.locator('.catalog img').count(),9);
   await capture(page,'seed-cabinet');
   await inspect(0);
   await press('Current');
@@ -1169,7 +1235,7 @@ async function livingGarden(width, height) {
   assert.deepEqual((await read(page)).gardenKit.choices,kit);
   await navigate(page,'Home');
   await log(page,'Editing',360);
-  assert.match(await text('#notice'),/Common blue discovered/);
+  assert.match(await text('#notice'),/Common blue and Garden snail discovered/);
   assert.match(await page.locator('.imprint img').getAttribute('src'),/blue.webp/);
   await capture(page,'garden-arrival');
   assert.match(await text('.percent'),/34%/);
@@ -1181,8 +1247,10 @@ async function livingGarden(width, height) {
   for (const key of ['blue','ladybird','calendula','himalayan','daisy']) {
     assert.ok(await page.locator('.living-garden .'+key).isVisible());
   }
-  await page.locator('summary').filter({hasText:'Garden visitors'}).click();
-  assert.equal(await page.locator('.visitor-grid button:disabled').count(),2);
+  await page.locator('a[href="#garden/visitors"]').click();
+  await page.locator('.visitor-grid').first().waitFor();
+  assert.equal(await page.locator('.visitor-grid button').count(),16);
+  assert.match(await text('.surprises'),/Two surprise/);
   await capture(page,'garden-visitors');
   await press('Common blue');
   await press('View journal entry');
@@ -1228,6 +1296,8 @@ try {
   await planning(390, 844);
   await goalGarden(390, 844);
   await goalGarden(1280, 900);
+  await gardenVariety(390, 844);
+  await gardenVariety(1280, 900);
   await planning(1280, 900);
   await livingGarden(390, 844);
   await livingGarden(1280, 900);

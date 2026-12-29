@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
+import {VISITORS, gardenPrint, goalFlower, validPrint, visibleVisitors} from '../cultivation.js';
 import {
   BACKUP, KEY, collectGoals, draftPace, weekReport, weekStart, weekMilestones, discoverySource, endpaper, selectGardenItem, activeLogs, calendar, dayKey, elapsed, finish, garden, newProject, pauseTimer,
   milestoneDates, monthCalendar, persist, progress, readJournal, rewardFor, timeMilestone, totals, validDay, weekOf
@@ -245,7 +246,7 @@ test('the existing 34-hour editing journal is six hours from a Common blue', () 
   const {next, visitors} = garden(s);
   assert.equal(next.image,'blue');
   assert.equal(next.at - next.value,360);
-  assert.deepEqual(visitors.filter(v=>v.earned).map(v=>v.image),['bee','firefly']);
+  assert.deepEqual(visitors.filter(v=>v.earned).map(v=>v.image),['bee','firefly','brimstone']);
   s.logs.push(log(360,'Editing'));
   assert.equal(garden(s).visitors.find(v=>v.image==='blue').earned,true);
   assert.equal(progress(s,totals(s.logs)).wordPercent,34);
@@ -253,7 +254,7 @@ test('the existing 34-hour editing journal is six hours from a Common blue', () 
 
 test('every specimen and visitor has a source, including hidden arrivals', () => {
   const s = readJournal(null);
-  s.logs.push(log(100000),log(2400,'Editing'),log(60,'Planning'),log(600,'Research'));
+  s.logs.push(log(100000),log(4500,'Editing'),log(900,'Planning'),log(1200,'Research'));
   for (let i=0; i<94; i++) s.logs.push(log(1));
   for (let i=0; i<3; i++) {
     if (i) s.logs.push(log(1,'Planning',{projectId:s.activeId}));
@@ -261,7 +262,7 @@ test('every specimen and visitor has a source, including hidden arrivals', () =>
   }
   const {visitors, specimens, next} = garden(s);
   assert.equal(next,undefined);
-  assert.equal(visitors.length,9);
+  assert.equal(visitors.length,18);
   assert.equal(specimens.length,9);
   for (const item of [...visitors, ...specimens]) {
     assert.equal(item.earned,true,item.image);
@@ -402,7 +403,9 @@ test('retired receipts stay valid, release exactly their cost and never enter ne
   const choices = {seed:'lily',cover:'indigo',setting:'water',palette:'heirloom'};
   const kit = {choices,owned:['lily','indigo','water','woodland','heirloom','autumn']};
   s.gardenKit = kit;
-  const oldPrint = {...garden(s).print,choices};
+  const oldPrint = {...garden(s).print,version:1,choices};
+  delete oldPrint.visiting;
+  delete oldPrint.flowers;
   delete oldPrint.goals;
   s.books[0].endpaper = oldPrint;
   const next = readJournal(JSON.stringify(s));
@@ -456,8 +459,66 @@ test('backfill only known goals and reject malformed or duplicate flower records
     logs:[log(30,'Research',{day:week}),log(200,'Writing',{day:'2025-03-12'})]}));
   assert.deepEqual(s.goalFlowers,[{type:'Research',week,target:30}]);
   const item = s.goalFlowers[0];
-  for (const goalFlowers of [null,[item,item],[{...item,week:'2025-03-04'}],[{...item,target:0}],
+  for (const goalFlowers of [null,[item,item],[{...item,alternate:'true'}],[{...item,week:'2025-03-04'}],[{...item,target:0}],
     [{...item,type:'Homework'}],[{...item,projectId:'original'}],[{type:'Writing',target:50,projectId:'missing'}]]) {
     assert.throws(()=>readJournal(JSON.stringify({...s,goalFlowers})));
   }
+});
+
+test('all visitors take turns without crowding the garden or changing old prints', () => {
+  const all = {Writing:110000, Editing:4600, Planning:1000, Research:1250, sessions:101};
+  const seen = new Set();
+  for (let sessions = 101; sessions <= 120; sessions++) {
+    const render = () => gardenPrint({...all,sessions}, 3, {}, true, [], {type:'Writing',n:1});
+    const print = render();
+    assert.ok(validPrint(print));
+    assert.deepEqual(render(),print);
+    assert.equal(print.visiting.length,5);
+    for (const v of visibleVisitors(print)) seen.add(v.image);
+    const day = gardenPrint({...all,sessions}, 3);
+    assert.ok(visibleVisitors(day).every(v => v.kind !== 'evening'));
+  }
+  assert.deepEqual(seen,new Set(VISITORS.map(v => v.image)));
+  const print = gardenPrint(all, 3, {}, true, [], {type:'Editing',n:101});
+  assert.ok(print.visiting.includes('hedgehog'));
+  const multiple = gardenPrint({...all, Research:300}, 3, {}, true, [], {type:'Research',n:300});
+  assert.ok(multiple.visiting.includes('moth'));
+  const old = {...print, version:1};
+  delete old.visiting;
+  delete old.flowers;
+  assert.ok(validPrint(old));
+  assert.deepEqual(visibleVisitors(old).map(v=>v.image),
+    ['bee','ladybird','firefly','moth','blue','robin','goldfinch','honeybee','hummingbird']);
+  assert.ok(!validPrint({...print,night:false}));
+  assert.ok(!validPrint({...print,visiting:['bee','bee']}));
+  assert.ok(!validPrint({...print,visiting:['magpie']}));
+  assert.ok(!validPrint({...print,goals:1,flowers:['crocus']}));
+});
+
+test('goals alternate species, preserving earlier receipts and the exact garden at binding', () => {
+  const weeks = ['2025-04-07','2025-04-14','2025-04-21','2025-04-28'];
+  const s = readJournal(JSON.stringify({title:'Seasons', goal:50000,
+    weeklyPlans:Object.fromEntries(weeks.map(day=>[day,{days:1,
+      targets:{Writing:100,Editing:30,Planning:30,Research:30}}])),
+    logs:weeks.flatMap(day=>['Writing','Editing','Planning','Research'].map(type=>log(100,type,{day})))
+  }));
+  const records = s.goalFlowers;
+  assert.equal(records.length,20);
+  assert.equal(new Set(records.map((_,i) => goalFlower(records,i).image)).size,20);
+  assert.equal(goalFlower(records).name,'English daisy');
+  const original = readJournal(JSON.stringify({...s,goalFlowers:records.map(({alternate,...f})=>f)}));
+  assert.equal(goalFlower(original.goalFlowers,10).name,'English daisy');
+  assert.equal(goalFlower(original.goalFlowers).name,'Wood anemone');
+  assert.equal(garden(original).print.flowers[0],'daisy');
+  finish(s,{title:'Seasons'});
+  const frozen = structuredClone(endpaper(s,0));
+  assert.equal(frozen.flowers[0],'anemone');
+  assert.ok(frozen.visiting.includes('robin'));
+  const day = '2025-05-05';
+  s.weeklyPlans[day] = {days:1};
+  s.logs.push(log(20,'Editing',{day,projectId:s.activeId}));
+  assert.equal(collectGoals(s,day),1);
+  const restored = readJournal(JSON.stringify(s));
+  assert.equal(garden(restored).print.flowers[0],'daisy');
+  assert.deepEqual(endpaper(restored,0),frozen);
 });

@@ -1,8 +1,8 @@
-import {gardenPage, journalCover} from './garden.js?v=13';
-import {art, landscape} from './landscape.js?v=13';
-import {thisWeek, nextStepButton, writingStats, paceNote} from './planning.js?v=13';
-import {monthView} from './activity.js?v=13';
-import {STAGES, TIMED_TYPES, TYPES, activeLogs, weekReport, current, dayKey, monthCalendar, progress, sessionDay, totals} from './model.js?v=13';
+import {gardenPage, journalCover} from './garden.js?v=14';
+import {art, landscape} from './landscape.js?v=14';
+import {thisWeek, nextStepButton, writingStats, paceNote} from './planning.js?v=14';
+import {monthView} from './activity.js?v=14';
+import {STAGES, TIMED_TYPES, TYPES, activeLogs, weekReport, current, dayKey, monthCalendar, progress, sessionDay, totals} from './model.js?v=14';
 import {icon, divider} from './icons.js?v=4';
 import {thesaurus, bindThesaurus} from './thesaurus.js?v=10';
 import {escape, num, words, minutes, percent} from './format.js';

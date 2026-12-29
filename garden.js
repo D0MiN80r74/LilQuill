@@ -1,7 +1,7 @@
-import {STAGES, discoverySource, endpaper} from './model.js?v=13';
-import {CATALOG, SPECIES, VISITORS, itemFor, goalFlower} from './cultivation.js?v=13';
-import {art, landscape, plantNames} from './landscape.js?v=13';
-import {activityCollection} from './activity.js?v=13';
+import {STAGES, discoverySource, endpaper} from './model.js?v=14';
+import {CATALOG, SPECIES, VISITORS, itemFor, goalFlower} from './cultivation.js?v=14';
+import {art, landscape} from './landscape.js?v=14';
+import {activityCollection} from './activity.js?v=14';
 import {icon, divider} from './icons.js?v=4';
 import {escape, leaves, minutes, num, words} from './format.js';
 
@@ -34,41 +34,22 @@ function historyLink(s, item) {
 }
 
 export function gardenPage(s, data) {
-  const {print, visitors, next, stage, growth} = data;
+  const {print, visitors, next} = data;
   const collected = visitors.filter(v => v.earned);
-  const feature = next ?? collected.at(-1);
-  const upcoming = STAGES[stage+1];
+  const feature = next ?? collected.find(v => print.visiting.includes(v.image));
   return `<div class="page-title garden-heading"><h1>Garden</h1>
     <a class="link" href="#garden/herbarium">Herbarium ${icon('arrow',19)}</a></div>
     <div class="garden-layout">
-      <figure class="living-garden">
-        ${landscape(print)}
-        <figcaption>${plantNames(print).join(' · ')}</figcaption>
-      </figure>
+      <div class="living-garden">${landscape(print)}</div>
       <div class="garden-actions">
-        ${divider}
-        ${visitorsLink(feature, next ? 'Next visitor' : 'Garden visitor')}
+        ${visitorsLink(feature, next ? 'Next visitor' : 'Visiting now')}
+        <a class="garden-row" href="#garden/visitors">Visitors <small>${collected.length} of ${visitors.length}</small>${icon('right',17)}</a>
         <button class="garden-row" data-action="flowers" data-index="0">Goal flowers
           <small>${print.goals ? num(print.goals) + ' earned' : 'How to grow'}</small>${icon('right',17)}</button>
         <details class="garden-row"><summary>Activity milestones ${icon('right',17)}</summary>
           ${activityCollection(data.all, visitors)}
         </details>
-        <details class="garden-row"><summary>Garden visitors <small>${collected.length} of ${visitors.length}</small>${icon('right',17)}</summary>
-          <div class="visitor-grid">${visitors.map((v,i) => {
-            const hidden = !v.earned && v.kind === 'secret';
-            return `<button data-action="visitor" data-index="${i}" class="${v.earned ? 'found' : 'sketch'}" ${hidden ? 'disabled' : ''}>
-              ${hidden ? icon('leaf',42) : specimenImage(v.image)}
-              ${hidden ? 'A surprise' : v.name}
-            </button>`;
-          }).join('')}</div>
-        </details>
-        <a class="garden-row shop-link" href="#garden/cabinet">Seed cabinet <small>${leaves(data.balance)}</small>${icon('right',17)}</a>
-        <details class="garden-row"><summary>Wild rose studies ${icon('right',17)}</summary>
-          <p>${upcoming ? num(upcoming.at - growth) + ' growth points to ' + upcoming.name + '. Each word earns one point and each minute of editing, planning or research earns ten.' : 'Your wild rose has reached maturity.'}</p>
-          <div class="plates">${STAGES.map((p,i) => `<button data-action="stage" data-index="${i}" ${i > stage ? 'disabled' : ''}>
-            <img alt="" src="${art(p.image)}"><span>${p.name}</span><small>${i > stage ? num(p.at) + ' growth points' : i === stage ? 'Current stage' : 'Collected'}</small>
-          </button>`).join('')}</div>
-        </details>
+        <a class="garden-row shop-link" href="#garden/cabinet">Seed cabinet ${icon('right',17)}</a>
       </div>
     </div>`;
 }
@@ -77,9 +58,9 @@ export function flowerRecord(s, offset) {
   const count = s.goalFlowers.length;
   const end = count - offset;
   const start = Math.max(0, end - 6);
-  const next = goalFlower(count);
+  const next = goalFlower(s.goalFlowers);
   function achievement({type, target, week, projectId}, i) {
-    const plant = goalFlower(start + i);
+    const plant = goalFlower(s.goalFlowers, start + i);
     const label = type === 'Writing' ? words(target) : type === 'Days' ?
       target + (target === 1 ? ' active day' : ' active days') : minutes(target) + ' ' + type.toLowerCase();
     const source = week ? 'Week of ' + new Date(week + 'T12:00:00').toLocaleDateString('en-GB', {dateStyle:'medium'})
@@ -88,7 +69,7 @@ export function flowerRecord(s, offset) {
       <div><strong>${plant.name}</strong><span>${label} · ${escape(source)}</span></div></li>`;
   }
   const turn = (label, index) => `<button type="button" class="link" data-action="flowers" data-index="${index}">${label}</button>`;
-  return `<p>Each weekly or manuscript target earns one flower. Your first ten goals grow different species. Later blooms fill out the garden.</p>
+  return `<p>Each weekly or manuscript goal brings a bloom. Twenty species take turns in the garden.</p>
     <ul class="flower-record">
       ${!offset ? `<li class="upcoming">${specimenImage(next.image)}<div><span class="kicker">Next flower</span><strong>${next.name}</strong></div></li>` : ''}
       ${s.goalFlowers.slice(start,end).map(achievement).reverse().join('')}
@@ -100,16 +81,48 @@ export function flowerRecord(s, offset) {
     </div>` : ''}`;
 }
 
+export function visitorsPage(s, {visitors, print}) {
+  const now = v => print.visiting.includes(v.image);
+  const undiscovered = visitors.filter(v => !v.earned && v.kind !== 'secret')
+    .sort((a,b) => b.value / b.at - a.value / a.at);
+  const hidden = visitors.filter(v => !v.earned && v.kind === 'secret').length;
+  function group(title, items) {
+    if (!items.length) return '';
+    return `<section class="visitor-group"><h2>${title}</h2>
+      <div class="visitor-grid">${items.map(v =>
+        `<button data-action="visitor" data-index="${visitors.indexOf(v)}" class="${v.earned ? 'found' : 'sketch'}" aria-haspopup="dialog">
+          ${specimenImage(v.image)}${v.name}
+        </button>`).join('')}</div></section>`;
+  }
+  return `<div class="page-title garden-heading"><h1>Visitors</h1>${gardenLink}</div>
+    <p>Visitors take turns after each session. Every discovery stays here.</p>
+    ${group('In your garden', visitors.filter(now))}
+    ${group('Past visitors', visitors.filter(v => v.earned && !now(v)))}
+    ${group('Still to meet', undiscovered)}
+    ${hidden ? `<p class="surprises">${hidden === 1 ? 'One surprise visitor remains' : 'Two surprise visitors remain'} hidden.</p>` : ''}`;
+}
+
 export function visitorRecord(s, v) {
   return `<div class="visitor-record ${v.earned ? '' : 'sketch'}">${specimenImage(v.image)}
     <h3>${v.earned ? 'Discovered' : 'How to invite this visitor'}</h3>
-    <p>${v.need}</p>
+    <p>${v.earned ? v.need : toGo(v)}</p>
     ${v.kind === 'evening' ? '<p>Look for this visitor in the evening theme.</p>' : ''}
-    ${v.earned ? historyLink(s,v) : `<p>${toGo(v)}</p>`}
+    ${v.earned ? historyLink(s,v) : ''}
     </div>`;
 }
 
-export function herbarium(s, {specimens}, slug) {
+function roseStudies({stage, growth}) {
+  const upcoming = STAGES[stage+1];
+  return `<details class="garden-row"><summary>Wild rose studies ${icon('right',17)}</summary>
+          <p>${upcoming ? num(upcoming.at - growth) + ' growth points to ' + upcoming.name + '. Each word earns one point and each minute of editing, planning or research earns ten.' : 'Your wild rose has reached maturity.'}</p>
+          <div class="plates">${STAGES.map((p,i) => `<button data-action="stage" data-index="${i}" ${i > stage ? 'disabled' : ''}>
+            <img alt="" src="${art(p.image)}"><span>${p.name}</span><small>${i > stage ? num(p.at) + ' growth points' : i === stage ? 'Current stage' : 'Collected'}</small>
+          </button>`).join('')}</div>
+        </details>`;
+}
+
+export function herbarium(s, data, slug) {
+  const {specimens} = data;
   const i = Math.max(0, specimens.findIndex(p => p.image === slug));
   const p = specimens[i];
   const turn = (delta, label) => `<a class="icon" aria-label="${label} specimen"
@@ -133,7 +146,8 @@ export function herbarium(s, {specimens}, slug) {
             ${specimenImage(q.image)}</a>`).join('')}</div>
         <p class="plate-count">${specimens.filter(q=>q.earned).length} of ${SPECIES.length} collected</p>
       </div>
-    </article>`;
+    </article>
+    ${roseStudies(data)}`;
 }
 
 const categories = {seed:'Rare seeds',cover:'Covers'};
@@ -149,7 +163,6 @@ export function journalCover(id, title = 'Writing journal') {
 export function cabinet(s, data, requested) {
   const group = Object.hasOwn(categories, requested) ? requested : 'seed';
   return `<div class="page-title garden-heading"><h1>Seed cabinet</h1>${gardenLink}</div>
-    <p class="shop-note">Preview ${group === 'cover' ? 'a cover for your journal' : 'each choice in your garden'}. Buy once and switch freely.</p>
     <div class="shop-tabs">${Object.entries(categories).map(([id,name]) =>
       `<a href="#garden/cabinet/${id}" ${id===group ? 'aria-current="page"' : ''}>${name}</a>`).join('')}</div>
     <div class="catalog ${group}">${CATALOG.map((item,i) => {
@@ -162,7 +175,7 @@ export function cabinet(s, data, requested) {
         <small>${used ? icon('check', 16)+'In use' : owned ? 'Yours' : icon('leaf', 15)+leaves(item.cost)}</small>
       </button>`;
     }).join('')}</div>
-    <p class="leaf-note">${icon('leaf', 17)} Earn leaves with every session and 100 for each finished book.</p>`;
+    <p class="leaf-note">${icon('leaf', 17)} Earn leaves with each session and 100 per book. Switch freely between items you own.</p>`;
 }
 
 // Give each illustration the whole plate. The dialog shows it in context.
