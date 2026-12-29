@@ -980,6 +980,9 @@ async function narrowLayouts() {
     await page.getByRole('link',{name:tab,exact:true}).click();
     await page.locator('.shop-tabs [aria-current]').filter({hasText:tab}).waitFor();
     await layout(page);
+    await page.locator('.catalog button').first().click();
+    await layout(page);
+    await click(page, 'Close');
   }
   await navigate(page, 'Home');
   await page.locator('.eyebrow').click();
@@ -1019,6 +1022,10 @@ async function livingGarden(width, height) {
   await inspect(0);
   assert.match(await text('dialog'),/Collect 50 more/);
   assert.equal(await page.locator('dialog [type=submit]').count(),0);
+  await press('Current');
+  assert.equal(await page.locator('.studies .himalayan').isVisible(),false);
+  await press('Preview');
+  assert.ok(await page.locator('.studies .himalayan').isVisible());
   await press('Close');
   assert.equal(await read(page),null);
   const logs = [['Writing',17000],['Editing',1200],['Editing',840],['Research',60]]
@@ -1035,6 +1042,13 @@ async function livingGarden(width, height) {
   assert.equal(await page.locator('.living-garden .firefly').count(),width < 600 ? 3 : 0);
   if (width < 600) assert.equal(await page.evaluate(() => document.getAnimations().length),0);
   await capture(page,'garden-journal');
+  const milestones = page.locator('summary').filter({hasText:'Activity milestones'});
+  await milestones.click();
+  assert.match(await text('.activity-collection'),/6h until Common blue arrives/);
+  assert.match(await text('.activity-collection'),/First milestone at 15 min/);
+  assert.match(await text('.activity-collection'),/Next milestone at 2h/);
+  await capture(page,'garden-tracks');
+  await milestones.click();
   await page.locator('.next-visitor').click();
   assert.match(await text('dialog'),/Edit for 40 hours/);
   await press('Close');
@@ -1056,14 +1070,25 @@ async function livingGarden(width, height) {
   await page.locator('.garden-heading a').click();
   await page.locator('.shop-link').click();
   await page.locator('.catalog').waitFor();
+  assert.equal(await page.locator('.catalog .landscape').count(),0);
+  assert.equal(await page.locator('.catalog img').count(),3);
   await capture(page,'seed-cabinet');
   await inspect(0);
+  await press('Current');
+  assert.ok(await button(page,'Get for 80 leaves').isDisabled());
+  await button(page,'Preview').press('Enter');
+  assert.ok(await button(page,'Get for 80 leaves').isEnabled());
+  await capture(page,'garden-compare');
   await press('Close');
   assert.deepEqual(await read(page),journal);
   await inspect(0);
   await press('Get for 80 leaves');
   assert.equal(await text('.balance'),'1,850 leaves');
   await inspect(0);
+  assert.equal(await button(page,'Current').getAttribute('aria-pressed'),'true');
+  await press('Without');
+  assert.equal(await page.locator('.studies .himalayan').isVisible(),false);
+  assert.equal((await read(page)).gardenKit.choices.seed,'himalayan');
   await press('Put away');
   assert.deepEqual((await read(page)).gardenKit.choices,{});
   await inspect(0);
@@ -1071,13 +1096,37 @@ async function livingGarden(width, height) {
   assert.equal(await text('.balance'),'1,850 leaves');
   for (const [name, index, cost] of [['Palettes',3,60],['Habitats',5,150],['Covers',7,75]]) {
     await link(name);
+    await page.locator('.shop-tabs [aria-current]').filter({hasText:name}).waitFor();
+    await capture(page,'cabinet-'+name.toLowerCase());
     await inspect(index);
+    if (name === 'Covers') assert.equal(await page.locator('.comparison').count(),0);
+    else {
+      assert.ok(await page.locator('.studies .landscape.autumn:visible').isVisible());
+      await press('Current');
+      assert.ok(await page.locator('.studies .himalayan:visible').isVisible());
+      assert.ok(await button(page,'Get for '+cost+' leaves').isDisabled());
+      await press('Preview');
+    }
     await press('Get for '+cost+' leaves');
   }
   await page.reload();
   assert.equal(await text('.balance'),'1,565 leaves');
   const kit = {seed:'himalayan',palette:'autumn',setting:'woodland',cover:'indigo'};
   assert.deepEqual((await read(page)).gardenKit.choices,kit);
+  await link('Habitats');
+  await inspect(6);
+  const habitat = page.locator('.studies .horizon:visible');
+  assert.match(await habitat.getAttribute('src'),/water\.webp/);
+  assert.match(await page.locator('.studies .landscape:visible').getAttribute('aria-label'),/Lakeshore/);
+  await capture(page,'cabinet-lakeshore');
+  await press('Current');
+  assert.match(await habitat.getAttribute('src'),/woodland\.webp/);
+  assert.match(await text('.studies'),/Woodland glade\s+Your balance is 1,565 leaves/);
+  assert.doesNotMatch(await text('.studies'),/mountain horizon/);
+  await capture(page,'cabinet-current');
+  await page.keyboard.press('Escape');
+  assert.deepEqual((await read(page)).gardenKit.choices,kit);
+  assert.equal(await text('.balance'),'1,565 leaves');
   await navigate(page,'Home');
   await log(page,'Editing',360);
   assert.match(await text('#notice'),/Common blue discovered/);

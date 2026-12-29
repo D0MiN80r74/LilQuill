@@ -81,7 +81,17 @@ function marks(type) {
   return type === 'Writing' ? RANKS : TIME_MILESTONES.map(n => [n, minutes(n)]);
 }
 
-export function activityCollection(all) {
+function milestoneHint(type, amount, next, visitors) {
+  if (!next) return 'All milestones reached';
+  const [target, name] = next;
+  const remaining = measure(type, target - amount);
+  if (type === 'Writing') return remaining + ' to ' + name;
+  if (!amount) return 'First milestone at ' + name;
+  const visitor = visitors.find(v => v.metric === type && v.at === target && v.kind !== 'secret');
+  return visitor ? remaining + ' until ' + visitor.name + ' arrives' : 'Next milestone at ' + name;
+}
+
+export function activityCollection(all, visitors) {
   return `<section class="activity-collection"><h2>Activity milestones</h2>
     <p>Every session leaves a flower in your <a href="#journal">journal</a>. These totals span all manuscripts.</p>
     ${TYPES.map((type, index) => {
@@ -92,7 +102,7 @@ export function activityCollection(all) {
         <span class="track">
           <span class="row"><strong>${type}</strong>${measure(type, n)}</span>
           <span class="rail" aria-hidden="true"><span style="width:${next ? n*100/next[0] : 100}%"></span></span>
-          <small>${flowers[type]} · ${next ? measure(type, next[0] - n) + ' to ' + (type === 'Writing' ? next[1] : minutes(next[0])) : 'All milestones reached'}</small>
+          <small>${flowers[type]} · ${milestoneHint(type, n, next, visitors)}</small>
         </span>
         ${icon('right', 16)}
       </button>`;

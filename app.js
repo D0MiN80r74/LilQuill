@@ -3,15 +3,15 @@ import {
   weekReport, weekStart, weekMilestones,
   monthCalendar, pauseTimer, progress, readJournal, rewardFor, selectGardenItem, selectProject, sessionDay, timeMilestone, totals, validDay
 } from './model.js?v=11';
-import {views, bindThesaurus, bindHistory, action, covers, cover, dateLabel, stats, projectProgress, timeGoalFields} from './views.js?v=11';
-import {dayOptions, planFields, reflectionFields, reviewPanel, sessionStep, stepFields} from './planning.js?v=11';
+import {views, bindThesaurus, bindHistory, action, covers, cover, dateLabel, stats, projectProgress, timeGoalFields} from './views.js?v=12';
+import {dayOptions, planFields, reflectionFields, reviewPanel, sessionStep, stepFields} from './planning.js?v=12';
 import {escape, num, leaves, minutes, words, percent} from './format.js';
 import {icon} from './icons.js?v=4';
-import {dailyRecord, flowers, milestoneRecord, monthView, stamp as flowerStamp} from './activity.js?v=11';
-import {clockText, displayTimer, timerView} from './stopwatch.js?v=11';
-import {art} from './landscape.js?v=7';
+import {dailyRecord, flowers, milestoneRecord, monthView, stamp as flowerStamp} from './activity.js?v=12';
+import {clockText, displayTimer, timerView} from './stopwatch.js?v=12';
+import {art} from './landscape.js?v=12';
 import {CATALOG} from './cultivation.js?v=7';
-import {herbarium, cabinet, visitorRecord, itemRecord, bookGarden, journalCover} from './garden.js?v=11';
+import {herbarium, cabinet, visitorRecord, itemRecord, bookGarden, journalCover} from './garden.js?v=12';
 
 const $ = selector => document.querySelector(selector);
 const main = $('main');
@@ -526,7 +526,7 @@ function showPlant(p) {
 
 function inspectItem(i) {
   const item = CATALOG[i];
-  const {label, body} = itemRecord(state, garden(state), i);
+  const {label, body, used} = itemRecord(state, garden(state), i);
   const confirm = () => {
     const next = structuredClone(state);
     selectGardenItem(next, item.id);
@@ -536,6 +536,19 @@ function inspectItem(i) {
     }
   };
   modal(item.name, body, label ? confirm : null, label);
+  const buttons = dialog.querySelectorAll('.comparison button');
+  const studies = dialog.querySelectorAll('.studies > div');
+  const submit = dialog.querySelector('[type=submit]');
+  buttons.forEach((button, index) => {
+    button.onclick = () => {
+      buttons.forEach((b, j) => {
+        b.setAttribute('aria-pressed', String(j === index));
+        studies[j].setAttribute('aria-hidden', String(j !== index));
+      });
+      // Only offer a purchase or switch while the new choice is visible.
+      if (submit && !used) submit.disabled = index === 0;
+    };
+  });
 }
 
 function moveMonth(direction) {

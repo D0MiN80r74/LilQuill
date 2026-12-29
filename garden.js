@@ -1,7 +1,7 @@
 import {STAGES, discoverySource, endpaper} from './model.js?v=11';
-import {CATALOG, SPECIES, VISITORS} from './cultivation.js?v=7';
-import {art, landscape, plantNames} from './landscape.js?v=7';
-import {activityCollection} from './activity.js?v=11';
+import {CATALOG, SPECIES, VISITORS, itemFor} from './cultivation.js?v=7';
+import {art, landscape, plantNames} from './landscape.js?v=12';
+import {activityCollection} from './activity.js?v=12';
 import {icon, divider} from './icons.js?v=4';
 import {escape, leaves, minutes, num, words} from './format.js';
 
@@ -49,7 +49,7 @@ export function gardenPage(s, data) {
         ${divider}
         ${visitorsLink(feature, next ? 'Next visitor' : 'Garden visitor')}
         <details class="garden-row"><summary>Activity milestones ${icon('right',17)}</summary>
-          ${activityCollection(data.all)}
+          ${activityCollection(data.all, visitors)}
         </details>
         <details class="garden-row"><summary>Garden visitors <small>${collected.length} of ${visitors.length}</small>${icon('right',17)}</summary>
           <div class="visitor-grid">${visitors.map((v,i) => {
@@ -120,24 +120,49 @@ export function journalCover(id, title = 'Writing journal') {
 export function cabinet(s, data, requested) {
   const group = Object.hasOwn(categories, requested) ? requested : 'seed';
   return `<div class="page-title garden-heading"><h1>Seed cabinet</h1>${gardenLink}</div>
-    <p class="shop-note">Earn leaves with every session and 100 for each finished book. Keep every purchase and switch freely.</p>
+    <p class="shop-note">Preview ${group === 'cover' ? 'a cover for your journal' : 'each choice in your garden'}. Buy once and switch freely.</p>
     <div class="shop-tabs">${Object.entries(categories).map(([id,name]) =>
       `<a href="#garden/cabinet/${id}" ${id===group ? 'aria-current="page"' : ''}>${name}</a>`).join('')}</div>
-    <div class="catalog">${CATALOG.map((item,i) => {
+    <div class="catalog ${group}">${CATALOG.map((item,i) => {
       if (item.group !== group) return '';
       const owned = s.gardenKit?.owned.includes(item.id);
       const used = data.print.choices[group] === item.id;
-      return `<button data-action="inspect" data-index="${i}">
-        ${preview(item,data.print)}
+      return `<button data-action="inspect" data-index="${i}" aria-haspopup="dialog">
+        ${sample(item)}
         <strong>${item.name}</strong>
-        <small>${used ? 'In use' : owned ? 'Yours' : icon('leaf', 15)+leaves(item.cost)}</small>
+        <small>${used ? icon('check', 16)+'In use' : owned ? 'Yours' : icon('leaf', 15)+leaves(item.cost)}</small>
       </button>`;
-    }).join('')}</div>`;
+    }).join('')}</div>
+    <p class="leaf-note">${icon('leaf', 17)} Earn leaves with every session and 100 for each finished book.</p>`;
 }
 
-function preview(item, print) {
+// Give each illustration the whole plate. The dialog shows it in context.
+function sample(item) {
   if (item.group === 'cover') return journalCover(item.id);
-  return landscape({...print, choices:{...print.choices, [item.group]:item.id}});
+  if (item.group === 'palette') return `<span class="ink-study ${item.id}">${specimenImage('dogrose')}</span>`;
+  return specimenImage(item.id);
+}
+
+function compare(item, {print, balance}, used, cost) {
+  if (item.group === 'cover') return `${journalCover(item.id)}<p>${item.description}</p><p>${cost}</p>`;
+  const defaults = {setting:'Plain paper', palette:'Original colours', seed:'No rare seed'};
+  const choices = {...print.choices};
+  if (used) delete choices[item.group];
+  else choices[item.group] = item.id;
+  const options = [
+    {name:'Current', scene:print, selected:used},
+    {name:used ? 'Without' : 'Preview', scene:{...print, choices}, selected:!used}
+  ];
+  function study({scene, selected}) {
+    const other = itemFor(scene.choices[item.group])?.name ?? defaults[item.group];
+    const caption = selected ? item.description : other;
+    return `<div aria-hidden="${!selected}">${landscape(scene)}
+      <p>${caption}</p><p>${selected || used ? cost : 'Your balance is ' + leaves(balance) + '.'}</p></div>`;
+  }
+  return `<div class="comparison" role="group" aria-label="Compare gardens">
+      ${options.map(o => `<button type="button" aria-pressed="${o.selected}">${o.name}</button>`).join('')}
+    </div>
+    <div class="studies" aria-live="polite">${options.map(study).join('')}</div>`;
 }
 
 export function itemRecord(s, data, i) {
@@ -148,8 +173,7 @@ export function itemRecord(s, data, i) {
   const label = used ? 'Put away' : owned ? (item.group === 'cover' ? 'Use in journal' : 'Use in garden') : data.balance >= price ? 'Get for ' + leaves(price) : '';
   const cost = owned ? 'Yours to keep.' : label ? `You’ll have ${leaves(data.balance-price)} left.` :
     `Collect ${num(price-data.balance)} more ${price-data.balance === 1 ? 'leaf' : 'leaves'} to unlock this.`;
-  return {label, body:`<div class="item-record">${preview(item,data.print)}
-    <p>${item.description}</p><p>${cost}</p></div>`};
+  return {label, used, body:`<div class="item-record">${compare(item,data,used,cost)}</div>`};
 }
 
 export function bookGarden(s, index) {

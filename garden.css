@@ -10,8 +10,14 @@
 .piece, .landscape svg { position: absolute; pointer-events: none }
 .piece { transform-origin: center bottom; filter: saturate(.8) }
 .piece.mirror { transform: scaleX(-1) }
-.landscape .horizon, .landscape .cane { inset: 0; width: 100%; height: 100% }
-.landscape .horizon { color: var(--sage); opacity: .47; mask-image: linear-gradient(90deg, transparent, black 17%, black 83%, transparent) }
+.planting { position: absolute; inset: 0 }
+.landscape .cane { inset: 0; width: 100%; height: 100% }
+/* Leave open sky and a stretch of water or path above the flower bed. */
+.landscape .horizon {
+  position: absolute; inset: 6% 0 auto; width: 100%; height: 89%;
+  filter: saturate(.75); opacity: .9;
+}
+.horizon + .planting { inset: 32% 8% 0 }
 /* The original plate includes a tiny bee. The live garden places its own. */
 .landscape .rose { clip-path: polygon(0 0, 67% 0, 71% 16%, 100% 18%, 100% 100%, 0 100%) }
 .imprint .arrival { aspect-ratio: 1; object-fit: contain; flex-shrink: 0 }
@@ -19,8 +25,8 @@
 .landscape .oats { opacity: .76; filter: saturate(.55) }
 .landscape .bee, .landscape .blue, .landscape .moth, .landscape .ladybird,
 .landscape .honeybee, .landscape .firefly, .landscape .hummingbird, .landscape .robin, .landscape .goldfinch { object-fit: contain }
-.landscape.autumn { filter: sepia(.35) hue-rotate(-16deg) saturate(1.2) }
-.landscape.heirloom { filter: sepia(.78) saturate(.76) }
+.autumn { filter: sepia(.35) hue-rotate(-16deg) saturate(1.2) }
+.heirloom { filter: sepia(.78) saturate(.76) }
 .landscape .flicker { filter: drop-shadow(0 0 2px #edbd48) }
 .fern { clip-path: polygon(0 0,100% 0,100% 42%,77% 72%,64% 85%,64% 100%,0 100%) }
 .cherry { clip-path: polygon(27% 0,100% 0,100% 100%,0 100%,0 80%,16% 68%,27% 41%) }
@@ -112,11 +118,28 @@
 .shop-tabs a { display: grid; place-items: center; min-height: 48px; color: var(--muted); font-weight: 500; border-bottom: 2px solid transparent }
 .shop-tabs a[aria-current] { border-color: var(--green); color: var(--green); font-weight: 650 }
 .catalog { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 30px }
+.catalog:not(.seed) { grid-template-columns: repeat(2,minmax(0,1fr)) }
+.catalog.palette, .catalog.cover { max-width: 700px; margin: auto }
+.catalog .botanical { width: 100%; object-fit: contain }
+.catalog.seed .botanical, .ink-study { width: min(100%, 236px); aspect-ratio: 1 }
+.ink-study { display: block }
 .catalog button { display: flex; flex-direction: column; gap: 5px; justify-content: flex-start; padding-block: 12px }
-.catalog strong { font: 460 1.42rem/1.15 var(--serif); margin-top: 11px }
-.catalog small { display: flex; gap: 6px; align-items: center; min-height: 29px; font-size: .93rem }
+.catalog button:hover strong { color: var(--green) }
+.catalog strong { font: 460 1.42rem/1.15 var(--serif); margin-top: 11px; text-wrap: balance }
+.catalog small { display: flex; gap: 6px; align-items: center; min-height: 29px; font-size: .93rem; margin-top: auto }
+.leaf-note { margin-top: 30px; padding: 22px 0; text-align: center; text-wrap: balance; border-top: 1px solid var(--line) }
+.leaf-note svg { display: inline; vertical-align: text-bottom; margin-right: 4px }
 .item-record { text-align: center }
-.item-record .landscape { width: min(100%,300px); margin: auto }
+.item-record .landscape { width: min(100%,360px,45dvh); margin: auto }
+.comparison { display: flex; width: min(100%, 290px); margin: 12px auto 3px; border-bottom: 1px solid var(--line) }
+.comparison button { flex: 1; font-size: .9rem; color: var(--muted); border-bottom: 2px solid transparent }
+.comparison [aria-pressed=true] { color: var(--green); border-color: currentColor; font-weight: 650 }
+/* Keep the controls still when only one caption wraps to a second line. */
+.studies { display: grid; grid-template-columns: minmax(0,1fr) }
+.studies > div { grid-area: 1 / 1 }
+.studies > div[aria-hidden=true] { visibility: hidden }
+.item-record p + p { margin-bottom: 0; font-size: .87rem }
+.item-record ~ .primary:disabled { background: var(--track); color: var(--muted) }
 .special-cover { width: 166px; padding: 11px 11px 11px 16px; margin: 25px auto }
 .special-cover .foil img { filter: none; width: 73%; height: 72cqw }
 .special-cover .foil { font-size: 15cqw }
@@ -146,6 +169,8 @@
   .plate-label .divider { margin: 10px 0 13px }
   .plate-label i { font-size: 1.17rem }
   .catalog { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px }
+  .catalog.setting { grid-template-columns: 1fr; max-width: 420px; margin: auto }
+  .catalog.setting button { padding: 0 }
   .catalog strong { font-size: 1.19rem }
   .catalog .book { width: min(135px, 93%); padding: 7px 7px 7px 12px; margin: 0 auto }
   .shop-tabs { gap: 0; justify-content: space-between; font-size: .86rem }

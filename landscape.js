@@ -13,19 +13,6 @@ function layer(key, left, bottom, width, height, tilt = 0, extra = '') {
     style="left:${left}%;bottom:${bottom}%;width:${width}%;height:${height}%;rotate:${tilt}deg">`;
 }
 
-function horizon(setting) {
-  if (!setting) return '';
-  const hills = '<path d="M0 79 10 72 15 73 27 65 34 67 49 58 63 67 71 65 78 61 95 74 100 74V82H0Z"/>';
-  const shore = `<path d="M0 73 7 70 17 71 23 74 32 76 40 76 52 78 69 75 82 72 94 71 100 69V79H0Z"/>
-    <path d="M0 81h100M4 83h42m6 0h43M8 85h80M16 87h56" stroke="currentColor" stroke-width=".3"/>`;
-  const trees = Array.from({length:20}, (_, i) => {
-    const size = .5 + (i*7 % 9) / 10;
-    return `<path transform="translate(${2+i*5} 85) scale(${size})" d="M0-30L-3-21L-1-22L-5-14L-2-15L-6-7L-1-9L-.3 0H.3L1-9L6-7L2-15L5-14L1-22L3-21Z"/>`;
-  }).join('');
-  return `<svg class="horizon" viewBox="0 0 100 100" fill="currentColor" aria-hidden="true">
-    <g opacity=".45">${hills}</g>${setting === 'water' ? shore : trees}</svg>`;
-}
-
 export function plantNames(p) {
   return ['Wild rose', p.Editing && 'Cornflower', p.Planning && 'Calendula', p.Research && 'Violet',
     p.Research >= 600 && 'Maidenhair fern', p.books && 'California poppy',
@@ -43,10 +30,10 @@ export function landscape(p) {
   const mature = w >= 10000;
   const size = (n, goal) => Math.min(1, Math.sqrt(n / goal));
 
-  pieces.push(horizon(choices.setting));
+  const setting = itemFor(choices.setting);
   if (w >= 100000) put('cherry', 51, 62, 49, 39, 0);
   if (plan || e >= 180 || w >= 1000) put('oats', 5, 14, 30, plan ? 49 : 36, -9);
-  if (plan >= 60 || choices.setting === 'water') put('oats', 62, 15, 34, 54, 11, 'mirror');
+  if (plan >= 60) put('oats', 62, 15, 34, 54, 11, 'mirror');
   if (r >= 600) put('fern', 63, 12, 37, 45, 7, 'mirror');
   if (mature) {
     // Continue the woody branch down to the root behind the understory.
@@ -76,7 +63,7 @@ export function landscape(p) {
     put('calendula', e ? 36 : 50, 12, 25 + 10*q, 31 + 17*q, -4);
     if (plan >= 1800) put('calendula', 68, 13, 19, 24, 8, 'mirror');
   }
-  if (w >= 5000 || e >= 300 || r >= 600 || choices.setting === 'woodland') put('fern', 5, 10, 31, 32, -9);
+  if (w >= 5000 || e >= 300 || r >= 600) put('fern', 5, 10, 31, 32, -9);
   put('moss', 0, 0, 100, 31);
   if (r) {
     const q = size(r, 600);
@@ -101,6 +88,10 @@ export function landscape(p) {
   if (has('firefly')) {
     for (const [x,y] of [[9,40],[57,49],[89,33]]) put('firefly', x, y, 4.3, 4.3, 0, 'flicker');
   }
-  const description = [...plantNames(p), ...here.map(v => v.name)].join(', ');
-  return `<span class="landscape ${choices.palette ?? ''}" aria-label="${escape(description)}" role="img">${pieces.join('')}</span>`;
+  const description = [setting?.name, itemFor(choices.palette)?.name, ...plantNames(p),
+    ...here.map(v => v.name)].filter(Boolean).join(', ');
+  return `<span class="landscape ${choices.palette ?? ''}" aria-label="${escape(description)}" role="img">
+    ${setting ? `<img class="horizon" src="${art(setting.id)}" alt="">` : ''}
+    <span class="planting">${pieces.join('')}</span>
+  </span>`;
 }
