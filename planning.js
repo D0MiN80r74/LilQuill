@@ -1,5 +1,5 @@
-import {TYPES, current, draftPace, weekReport, weekStart} from './model.js?v=16';
-import {dayButton, stamp} from './activity.js?v=16';
+import {TYPES, current, draftPace, weekReport, weekStart} from './model.js?v=17';
+import {dayButton, stamp} from './activity.js?v=17';
 import {escape, num, words, minutes} from './format.js?v=15';
 import {icon} from './icons.js?v=4';
 

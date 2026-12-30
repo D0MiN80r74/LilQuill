@@ -1,7 +1,8 @@
-import {STAGES, discoverySource, endpaper} from './model.js?v=16';
-import {CATALOG, SPECIES, VISITORS, itemFor, goalFlower} from './cultivation.js?v=15';
-import {art, landscape} from './landscape.js?v=15';
-import {activityCollection} from './activity.js?v=16';
+import {STAGES, discoverySource, endpaper} from './model.js?v=17';
+import {CATALOG, SPECIES, VISITORS, itemFor, goalFlower, SEED_SLOTS, planted,
+  COMPANION_SESSIONS, canRotate, proposedChoices} from './cultivation.js?v=17';
+import {art, landscape} from './landscape.js?v=17';
+import {activityCollection} from './activity.js?v=17';
 import {icon, divider} from './icons.js?v=4';
 import {escape, leaves, minutes, num, words} from './format.js?v=15';
 
@@ -36,6 +37,7 @@ function historyLink(s, item) {
 export function gardenPage(s, data) {
   const {print, visitors, next} = data;
   const collected = visitors.filter(v => v.earned);
+  const discovered = data.companions.filter(c => c.earned).length;
   const feature = next ?? collected.find(v => print.visiting.includes(v.image));
   return `<div class="page-title garden-heading"><h1>Garden</h1>
     <a class="link" href="#garden/herbarium">Herbarium ${icon('arrow',19)}</a></div>
@@ -43,7 +45,7 @@ export function gardenPage(s, data) {
       <div class="living-garden">${landscape(print)}</div>
       <div class="garden-actions">
         ${visitorsLink(feature, next ? 'Next visitor' : 'Visiting now')}
-        <a class="garden-row" href="#garden/visitors">Visitors <small>${collected.length} of ${visitors.length}</small>${icon('right',17)}</a>
+        <a class="garden-row" href="#garden/visitors">Visitors <small>${discovered ? (discovered + collected.length) + ' discovered' : collected.length + ' of ' + visitors.length}</small>${icon('right',17)}</a>
         <button class="garden-row" data-action="flowers" data-index="0">Goal flowers
           <small>${print.goals ? num(print.goals) + ' earned' : 'How to grow'}</small>${icon('right',17)}</button>
         <details class="garden-row"><summary>Activity milestones ${icon('right',17)}</summary>
@@ -81,7 +83,7 @@ export function flowerRecord(s, offset) {
     </div>` : ''}`;
 }
 
-export function visitorsPage(s, {visitors, print}) {
+export function visitorsPage(s, {visitors, print, companions}) {
   const now = v => print.visiting.includes(v.image);
   const undiscovered = visitors.filter(v => !v.earned && v.kind !== 'secret')
     .sort((a,b) => b.value / b.at - a.value / a.at);
@@ -97,15 +99,23 @@ export function visitorsPage(s, {visitors, print}) {
   return `<div class="page-title garden-heading"><h1>Visitors</h1>${gardenLink}</div>
     <p>Visitors take turns after each session. Every discovery stays here.</p>
     ${group('In your garden', visitors.filter(now))}
+    ${companions.length ? `<section class="visitor-group"><h2>Heirloom visitors</h2>
+      <div class="visitor-grid">${companions.map((c,i) =>
+        `<button class="${c.remaining ? 'sketch' : 'found'}" data-action="companion" aria-haspopup="dialog"
+          data-index="${i}">${specimenImage(c.image)}${c.name}
+          <small>${c.remaining ? sessionsLeft(c) : itemFor(c.id).name}</small>
+        </button>`).join('')}</div></section>` : ''}
     ${group('Past visitors', visitors.filter(v => v.earned && !now(v)))}
     ${group('Still to meet', undiscovered)}
     ${hidden ? `<p class="surprises">${hidden === 1 ? 'One surprise visitor remains' : 'Two surprise visitors remain'} hidden.</p>` : ''}`;
 }
 
 export function visitorRecord(s, v) {
+  const paired = v.kind === 'heirloom';
   return `<div class="visitor-record ${v.earned ? '' : 'sketch'}">${specimenImage(v.image)}
     <h3>${v.earned ? 'Discovered' : 'How to invite this visitor'}</h3>
-    <p>${v.earned ? v.need : toGo(v)}</p>
+    <p>${v.earned ? v.need : paired ? itemFor(v.id).name + ' · ' + sessionsLeft(v) : toGo(v)}</p>
+    ${paired ? '<p>This visitor appears with its flower. Every session counts, even while the flower is put away.</p>' : ''}
     ${v.kind === 'evening' ? '<p>Look for this visitor in the evening theme.</p>' : ''}
     ${v.earned ? historyLink(s,v) : ''}
     </div>`;
@@ -150,7 +160,7 @@ export function herbarium(s, data, slug) {
     ${roseStudies(data)}`;
 }
 
-const categories = {seed:'Rare seeds',cover:'Covers'};
+const categories = {seed:'Rare seeds',heirloom:'Heirlooms',cover:'Covers'};
 const designs = {indigo:['#384a6b','cornflower'], claret:['#6c3849','cherry']};
 
 export function journalCover(id, title = 'Writing journal') {
@@ -160,19 +170,39 @@ export function journalCover(id, title = 'Writing journal') {
     <span class="author">LilQuill</span></span></span>`;
 }
 
+const sessionsLeft = c => c.remaining + (c.remaining === 1 ? ' session' : ' sessions') + ' to go';
+
+function seedBorder(kit, choices) {
+  const ids = planted(choices);
+  if (!ids.length) return '<p class="border-note">Plant up to three flowers together. Switch them for free.</p>';
+  return `<div class="seed-border"><p>${ids.length} of ${SEED_SLOTS.length} planted</p>
+    <div>${SEED_SLOTS.map(key => {
+      const item = itemFor(choices[key]);
+      return item ? `<button class="border-flower" data-action="inspect" data-index="${CATALOG.indexOf(item)}"
+        aria-haspopup="dialog" aria-label="Manage ${item.name}">${specimenImage(item.id)}</button>` :
+        `<span aria-hidden="true">${icon('leaf',18)}</span>`;
+    }).join('')}</div></div>
+    ${canRotate(kit) ? `<label class="rotate-seeds"><input id="rotate-seeds" type="checkbox" ${kit.rotate ? 'checked' : ''}>
+      Rotate one flower after each session</label>` : ''}`;
+}
+
 export function cabinet(s, data, requested) {
   const group = Object.hasOwn(categories, requested) ? requested : 'seed';
   return `<div class="page-title garden-heading"><h1>Seed cabinet</h1>${gardenLink}</div>
     <div class="shop-tabs">${Object.entries(categories).map(([id,name]) =>
       `<a href="#garden/cabinet/${id}" ${id===group ? 'aria-current="page"' : ''}>${name}</a>`).join('')}</div>
+    ${group === 'cover' ? '' : seedBorder(s.gardenKit, data.print.choices)}
+    ${group === 'heirloom' ? `<p class="border-note">Each heirloom attracts a visitor after ${COMPANION_SESSIONS} new sessions of any kind, even while put away.</p>` : ''}
     <div class="catalog ${group}">${CATALOG.map((item,i) => {
-      if (item.group !== group) return '';
+      if ((item.companion ? 'heirloom' : item.group) !== group) return '';
       const owned = s.gardenKit?.owned.includes(item.id);
-      const used = data.print.choices[group] === item.id;
+      const used = Object.values(data.print.choices).includes(item.id);
+      const friend = data.companions.find(c => c.id === item.id);
       return `<button data-action="inspect" data-index="${i}" aria-haspopup="dialog">
         ${sample(item)}
         <strong>${item.name}</strong>
-        <small>${used ? icon('check', 16)+'In use' : owned ? 'Yours' : icon('leaf', 15)+leaves(item.cost)}</small>
+        ${item.companion ? `<span class="pair-name">${friend?.remaining ? sessionsLeft(friend) : item.companion.name}</span>` : ''}
+        <small>${used ? icon('check', 16)+(item.group === 'seed' ? 'Planted' : 'In use') : owned ? 'Yours' : icon('leaf', 15)+leaves(item.cost)}</small>
       </button>`;
     }).join('')}</div>
     <p class="leaf-note">${icon('leaf', 17)} Earn leaves with each session and 100 per book. Switch freely between items you own.</p>`;
@@ -181,39 +211,51 @@ export function cabinet(s, data, requested) {
 // Give each illustration the whole plate. The dialog shows it in context.
 function sample(item) {
   if (item.group === 'cover') return journalCover(item.id);
+  if (item.companion) return `<span class="heirloom-pair">${specimenImage(item.id)}${specimenImage(item.companion.image)}</span>`;
   return specimenImage(item.id);
 }
 
-function compare(item, {print, balance}, used, cost) {
+function compare(item, {print, balance, companions}, used, cost, replace) {
   if (item.group === 'cover') return `${journalCover(item.id)}<p>${item.description}</p><p>${cost}</p>`;
-  const choices = {...print.choices};
-  if (used) delete choices[item.group];
-  else choices[item.group] = item.id;
+  const choices = proposedChoices(print.choices, item, replace);
+  const friend = companions.find(c => c.id === item.id);
+  const preview = {...print, choices, companions:planted(choices).filter(id =>
+    print.companions?.includes(id) || (item.id === id && item.companion && !friend?.remaining))};
+  const swap = replace ? `<label class="replant">Put away
+    <select name="replace">${planted(print.choices).map(id =>
+      `<option value="${id}" ${replace === id ? 'selected' : ''}>${itemFor(id).name}</option>`).join('')}</select></label>` : '';
   const options = [
     {name:'Current', scene:print, selected:used},
-    {name:used ? 'Without' : 'Preview', scene:{...print, choices}, selected:!used}
+    {name:used ? 'Without' : 'Preview', scene:preview, selected:!used}
   ];
   function study({scene, selected}) {
-    const other = itemFor(scene.choices[item.group])?.name ?? 'No rare seed';
-    const caption = selected ? item.description : other;
+    let caption = planted(scene.choices).map(id => itemFor(id).name).join(' · ') || 'No seeds planted';
+    if (selected) {
+      caption = item.description;
+      if (item.companion) caption = !friend ? `${item.companion.name} · Shown after ${COMPANION_SESSIONS} new sessions` :
+        `${friend.name} · ${friend.remaining ? sessionsLeft(friend) : 'Discovered'}`;
+    }
     return `<div aria-hidden="${!selected}">${landscape(scene)}
       <p>${caption}</p><p>${selected || used ? cost : 'Your balance is ' + leaves(balance) + '.'}</p></div>`;
   }
-  return `<div class="comparison" role="group" aria-label="Compare gardens">
+  return `${swap}<div class="comparison" role="group" aria-label="Compare gardens">
       ${options.map(o => `<button type="button" aria-pressed="${o.selected}">${o.name}</button>`).join('')}
     </div>
     <div class="studies" aria-live="polite">${options.map(study).join('')}</div>`;
 }
 
-export function itemRecord(s, data, i) {
+export function itemRecord(s, data, i, replacement) {
   const item = CATALOG[i];
   const owned = s.gardenKit?.owned.includes(item.id);
-  const used = data.print.choices[item.group] === item.id;
+  const used = Object.values(data.print.choices).includes(item.id);
+  const ids = planted(data.print.choices);
+  const replace = !used && item.group === 'seed' && ids.length === SEED_SLOTS.length
+    ? replacement ?? ids[0] : undefined;
   const price = item.cost;
   const label = used ? 'Put away' : owned ? (item.group === 'cover' ? 'Use in journal' : 'Use in garden') : data.balance >= price ? 'Get for ' + leaves(price) : '';
   const cost = owned ? 'Yours to keep.' : label ? `You’ll have ${leaves(data.balance-price)} left.` :
     `Collect ${num(price-data.balance)} more ${price-data.balance === 1 ? 'leaf' : 'leaves'} to unlock this.`;
-  return {label, used, body:`<div class="item-record">${compare(item,data,used,cost)}</div>`};
+  return {label, used, replace, body:`<div class="item-record">${compare(item,data,used,cost,replace)}</div>`};
 }
 
 export function bookGarden(s, index) {

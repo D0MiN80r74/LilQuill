@@ -1,4 +1,4 @@
-import {adjustKit, discoveries, gardenPrint, itemFor, nextAlternate, validKit, validPrint} from './cultivation.js?v=15';
+import {adjustKit, companions, discoveries, gardenPrint, itemFor, nextAlternate, planted, validKit, validPrint} from './cultivation.js?v=17';
 
 // The lq2 record is extended in place. Preserve unrecognised fields and purchase
 // arrays so moving to the journal never spends (or refunds) historical leaves.
@@ -237,6 +237,14 @@ export function totals(logs) {
   return result;
 }
 
+function illustrate(s, all, friends, binding = false) {
+  const print = gardenPrint(all, s.books.length, s.gardenKit?.choices, s.night, s.goalFlowers, s.logs.at(-1), binding);
+  const blooming = planted(print.choices);
+  const present = friends.filter(c => !c.remaining && blooming.includes(c.id));
+  if (present.length) print.companions = present.map(c => c.id);
+  return print;
+}
+
 export function garden(s) {
   const all = totals(s.logs);
   const spent = Object.entries(COST).reduce((sum, [key, cost]) => sum + (s.owned.includes(key) ? cost : 0), 0);
@@ -245,12 +253,13 @@ export function garden(s) {
   const growth = all.Writing + 10 * all.minutes;
   const stage = STAGES.findLastIndex(item => item.at <= growth);
   const rank = RANKS.findLast(([n]) => n <= all.Writing)?.[1] || 'New writer';
-  const print = gardenPrint(all, s.books.length, s.gardenKit?.choices, s.night, s.goalFlowers, s.logs.at(-1));
-  return {all, balance, growth, stage, rank, print, ...discoveries(print)};
+  const friends = companions(s.gardenKit, all.sessions);
+  const print = illustrate(s, all, friends);
+  return {all, balance, growth, stage, rank, print, companions:friends, ...discoveries(print)};
 }
 
-export function selectGardenItem(s, id) {
-  adjustKit(s, id, garden(s).balance);
+export function selectGardenItem(s, id, replace) {
+  adjustKit(s, id, garden(s).balance, replace);
 }
 
 export function endpaper(s, index) {
@@ -275,7 +284,8 @@ export function discoverySource(s, item) {
   const entries = s.logs.map((log, index) => ({log, index, day:sessionDay(log)}))
     .filter(({log}) => item.metric === 'sessions'
       || (item.metric === 'minutes' ? log.type !== 'Writing' : log.type === item.metric));
-  if (entries.every(e => e.day)) entries.sort((a,b) => a.day.localeCompare(b.day));
+  // Heirlooms count entries added after purchase, including backdated work.
+  if (item.kind !== 'heirloom' && entries.every(e => e.day)) entries.sort((a,b) => a.day.localeCompare(b.day));
   let total = 0;
   for (const {log, index, day} of entries) {
     total += item.metric === 'sessions' ? 1 : log.n;
@@ -332,7 +342,7 @@ export function finish(s, details) {
     ...(current(s).draftBy ? {draftBy:current(s).draftBy} : {}),
     ...(current(s).nextStep ? {nextStep:current(s).nextStep} : {})
   });
-  s.books.at(-1).endpaper = gardenPrint(totals(s.logs), s.books.length, s.gardenKit?.choices, s.night, s.goalFlowers, s.logs.at(-1), true);
+  s.books.at(-1).endpaper = illustrate(s, totals(s.logs), companions(s.gardenKit, s.logs.length), true);
   for (const log of logs) log.archived = true;
   s.projects = s.projects.filter(p => p.id !== s.activeId);
   if (s.projects.length) selectProject(s, s.projects[0].id);
@@ -393,7 +403,7 @@ export function readJournal(raw) {
     || !optional(s.books, a => Array.isArray(a) && a.every(validBook))
     || !optional(s.weekly, n => integer(n, 0, 7))
     || !optional(s.weeklyPlans, validPlans)
-    || !optional(s.gardenKit, validKit)
+    || !optional(s.gardenKit, kit => validKit(kit, s.logs.length))
     || !optional(s.savedWords, a => Array.isArray(a) && a.every(w => nonempty(w) && w.length <= 80))
     || ![s.owned, s.placed].every(a => optional(a, list => Array.isArray(list) && list.every(string)))) {
     throw Error('Invalid journal');

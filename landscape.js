@@ -1,4 +1,4 @@
-import {visibleVisitors, GOAL_FLOWERS, goalFlowerName, itemFor} from './cultivation.js?v=15';
+import {visibleVisitors, GOAL_FLOWERS, goalFlowerName, itemFor, planted, SEED_SLOTS} from './cultivation.js?v=17';
 import {escape} from './format.js?v=15';
 
 export function art(key) {
@@ -39,7 +39,7 @@ function border(goals, flowers, bed) {
 export function plantNames(p) {
   return ['Wild rose', p.Editing && 'Cornflower', p.Planning && 'Calendula', p.Research && 'Violet',
     p.Research >= 600 && 'Maidenhair fern', p.books && 'California poppy',
-    p.Writing >= 100000 && 'Cherry', itemFor(p.choices.seed)?.name].filter(Boolean);
+    p.Writing >= 100000 && 'Cherry', ...planted(p.choices).map(id => itemFor(id).name)].filter(Boolean);
 }
 
 export function landscape(p) {
@@ -49,7 +49,7 @@ export function landscape(p) {
   const has = key => here.some(v => v.image === key);
   const pieces = [];
   const put = (...args) => pieces.push(layer(...args));
-  const mixed = !!(e || plan || r || books || choices.seed);
+  const mixed = !!(e || plan || r || books || planted(choices).length);
   const mature = w >= 10000;
   const size = (n, goal) => Math.min(1, Math.sqrt(n / goal));
 
@@ -93,11 +93,24 @@ export function landscape(p) {
     if (r >= 1200 && !choices.seed) put('violet', 6, 10, 18, 18, -6, 'mirror');
   }
   if (books) put('poppy', 60, 10, 26, 30, 8);
-  if (choices.seed) put(choices.seed, 9, 9, 25, 29, -5);
+  // Leave the right-hand patch of moss for visiting birds and animals.
+  // The first planting retains the position in early garden prints.
+  const positions = [[9,9,25,29,-5], [31,11,23,32,3], [53,9,21,27,4]];
+  const tall = p.version === 2 && goals >= 5;
+  const flights = tall ? [[7,93,-21],[28,47,18],[84,85,-13]] :
+    [[5,40,-21],[41,43,18],[66,36,-13]];
+  SEED_SLOTS.forEach((key, i) => {
+    const id = choices[key];
+    if (!id) return;
+    put(id, ...positions[i], 'planted-seed');
+    if (p.companions?.includes(id)) {
+      const [x,y,tilt] = flights[i];
+      put(itemFor(id).companion.image, x,y,12,12,tilt,'hovering companion');
+    }
+  });
 
   // Once the tall central flowers arrive, leave the gaps above them for
   // flying visitors. Preserve the placement in earlier editions of books.
-  const tall = p.version === 2 && goals >= 5;
   const hover = (key, x, y, side, tilt) => {
     if (!has(key)) return;
     if (tall) {
@@ -132,6 +145,7 @@ export function landscape(p) {
     for (const [x,y] of [[9,40],[57,49],[89,33]]) put('firefly', x, y, 4.3, 4.3, 0, 'flicker');
   }
   const description = [...plantNames(p), ...flowers.map(goalFlowerName),
+    ...(p.companions ?? []).map(id => itemFor(id).companion.name),
     ...here.map(v => v.name)].join(', ');
   // The centre opens up at the edges as taller species arrive.
   const inset = `${goals >= 5 ? 7 : 0}% ${goals >= 2 ? 10 : 0}% 0 ${goals >= 7 ? 11 : 0}%`;

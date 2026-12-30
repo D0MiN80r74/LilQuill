@@ -84,7 +84,7 @@
 .visitor-grid button:hover { color: var(--accent) }
 .surprises { text-align: center; margin-top: 20px }
 .visitor-grid button { justify-content: start; flex-direction: column; font-size: .85rem; min-width: 0 }
-.visitor-grid button > * { width: 94%; height: 88px; object-fit: contain }
+.visitor-grid button img { width: 94%; height: 88px; object-fit: contain }
 .visitor-record { text-align: center }
 .visitor-record img { height: 180px; margin: 30px auto; object-fit: contain }
 .sketch .botanical { filter: grayscale(1) contrast(.87); opacity: .45 }
@@ -117,6 +117,20 @@
 .shop-tabs { display: flex; gap: 7%; margin: 8px 0 22px; border-bottom: 1px solid var(--line); align-items: stretch }
 .shop-tabs a { display: grid; place-items: center; min-height: 48px; color: var(--muted); font-weight: 500; border-bottom: 2px solid transparent }
 .shop-tabs a[aria-current] { border-color: var(--accent); color: var(--accent); font-weight: 650 }
+.seed-border, .seed-border > div, .seed-border span, .rotate-seeds, .replant { display: flex; align-items: center; justify-content: center }
+.seed-border { gap: 12px; margin: -8px 0 12px }
+.seed-border button, .seed-border span { width: 46px; height: 46px }
+.seed-border img { height: 43px; object-fit: contain }
+.seed-border span { color: var(--muted); opacity: .55 }
+.rotate-seeds { margin: -10px auto 10px; gap: 9px; min-height: 44px; cursor: pointer; font-size: .88rem; font-weight: 500 }
+.rotate-seeds input { width: 18px; height: 18px; min-height: 0; margin: 0; cursor: pointer; flex: none }
+.border-note { max-width: 46ch; margin: 0 auto 17px; text-align: center; text-wrap: balance }
+.replant { gap: 10px; font-weight: 500; margin: 15px auto 0 }
+.replant select { width: auto; flex: 1; max-width: 245px; margin: 0; padding: 8px }
+.heirloom-pair { display: block; position: relative; width: min(90%, 210px); aspect-ratio: 1 }
+.heirloom-pair .botanical { position: absolute; height: 83%; bottom: 0; left: 0; object-position: bottom }
+.heirloom-pair .botanical + img { width: 32%; height: 25%; left: auto; right: 1%; top: 0; rotate: 21deg }
+.pair-name { color: var(--muted); font-size: .86rem }
 .catalog { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 30px }
 .catalog.cover { grid-template-columns: repeat(2,minmax(0,1fr)); max-width: 700px; margin: auto }
 .catalog .botanical { width: 100%; object-fit: contain }
@@ -170,7 +184,7 @@
   .catalog { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px 16px }
   .catalog strong { font-size: 1.19rem }
   .catalog .book { width: min(135px, 93%); padding: 7px 7px 7px 12px; margin: 0 auto }
-  .shop-tabs { gap: 12%; font-size: .86rem }
+  .shop-tabs { gap: 5%; justify-content: space-between; font-size: .9rem }
   .journal-title { gap: 12px }
   .journal-title .book { width: 43px }
 }

@@ -78,32 +78,96 @@ export const CATALOG = [
   ['seed', 'scarlet', 'Oriental poppy', 220, 'Scarlet petals around dark centres.'],
   ['seed', 'sunflower', 'Sunflower', 240, 'A golden flower above broad green leaves.'],
   ['seed', 'hellebore', 'Hellebore', 260, 'Ivory flowers and glossy, deeply divided leaves.'],
-  ['seed', 'tiger', 'Tiger lily', 280, 'Speckled orange petals that curl back from the stamens.']
-].map(([group, id, name, cost, description]) => ({group, id, name, cost, description}));
+  ['seed', 'tiger', 'Tiger lily', 280, 'Speckled orange petals that curl back from the stamens.'],
+  ['seed', 'columbine', 'Wild columbine', 600, 'Scarlet stars with pale centres.', 'swallowtail', 'Tiger swallowtail'],
+  ['seed', 'echinacea', 'Purple coneflower', 1000, 'A skirt of pink petals beneath a copper dome.', 'monarch', 'Monarch'],
+  ['seed', 'larkspur', 'Blue larkspur', 1500, 'A spire of deep blue blossoms.', 'orangetip', 'Orange-tip'],
+  ['seed', 'moonflower', 'Moonflower', 2100, 'Ivory trumpets among heart-shaped leaves.', 'moonmoth', 'Chinese moon moth'],
+  ['seed', 'dahlia', 'Apricot dahlia', 2700, 'Tightly folded petals in shades of apricot.', 'peacock', 'Peacock butterfly'],
+  ['seed', 'orchid', 'Cattleya orchid', 3600, 'Ruffled magenta blooms with golden throats.', 'morpho', 'Blue morpho']
+].map(([group, id, name, cost, description, image, visitor]) => ({
+  group, id, name, cost, description, companion:image && {image, name:visitor}
+}));
 
 export const itemFor = id => CATALOG.find(item => item.id === id);
+// Keep the original slot name so existing gardens and bound books need no migration.
+export const SEED_SLOTS = ['seed', 'seed2', 'seed3'];
+export const planted = choices => SEED_SLOTS.map(key => choices[key]).filter(Boolean);
+export const ownedSeeds = kit => kit.owned.filter(id => itemFor(id)?.group === 'seed');
+export const COMPANION_SESSIONS = 3;
+
+export function companions(kit, sessions) {
+  return Object.entries(kit?.sown ?? {}).map(([id, start]) => {
+    const item = itemFor(id);
+    const at = start + COMPANION_SESSIONS;
+    return {...item.companion, id, kind:'heirloom', metric:'sessions', at,
+      earned:sessions >= at, remaining:Math.max(0, at - sessions),
+      need:`${COMPANION_SESSIONS} sessions after bringing home the ${item.name}.`};
+  });
+}
 
 function validChoices(choices) {
   return choices && typeof choices === 'object' && !Array.isArray(choices)
-    && Object.entries(choices).every(([group, id]) => groupOf(id) === group);
+    && new Set(Object.values(choices)).size === Object.keys(choices).length
+    && Object.entries(choices).every(([key, id]) => groupOf(id) === (SEED_SLOTS.includes(key) ? 'seed' : key));
 }
 
-export function validKit(kit) {
-  return kit && Array.isArray(kit.owned) && new Set(kit.owned).size === kit.owned.length
-    && kit.owned.every(groupOf) && validChoices(kit.choices)
-    && Object.values(kit.choices).every(id => kit.owned.includes(id));
+export function validKit(kit, sessions) {
+  if (!kit || !Array.isArray(kit.owned) || new Set(kit.owned).size !== kit.owned.length
+    || !kit.owned.every(groupOf) || !validChoices(kit.choices)
+    || !Object.values(kit.choices).every(id => kit.owned.includes(id))) return false;
+  const {sown = {}, rotate = false} = kit;
+  const pairs = kit.owned.filter(id => itemFor(id)?.companion);
+  return typeof rotate === 'boolean' && (!rotate || canRotate(kit))
+    && sown && typeof sown === 'object' && !Array.isArray(sown)
+    && Object.keys(sown).length === pairs.length
+    && pairs.every(id => Number.isSafeInteger(sown[id]) && sown[id] >= 0 && sown[id] <= sessions);
 }
 
-export function adjustKit(state, id, balance) {
+export function canRotate(kit) {
+  return planted(kit.choices).length === SEED_SLOTS.length && ownedSeeds(kit).length > SEED_SLOTS.length;
+}
+
+// Bring in one flower per recorded session, in purchase order. The other
+// two stay together. There is no clock and the journal owns every seed.
+export function rotateSeeds(kit) {
+  if (!kit?.rotate) return;
+  const current = planted(kit.choices);
+  const seeds = ownedSeeds(kit);
+  const start = seeds.indexOf(current.at(-1)) + 1;
+  const next = [...seeds.slice(start), ...seeds.slice(0,start)].find(id => !current.includes(id));
+  current.shift();
+  current.push(next);
+  SEED_SLOTS.forEach((key, i) => kit.choices[key] = current[i]);
+}
+
+// Preview and purchase use the same placement rules. A full border needs
+// a specific replacement, never an implicit eviction in the save path.
+export function proposedChoices(previous, item, replace) {
+  const choices = {...previous};
+  const active = Object.keys(choices).find(key => choices[key] === item.id);
+  if (active) delete choices[active];
+  else if (item.group === 'cover') choices.cover = item.id;
+  else {
+    const slot = SEED_SLOTS.find(key => !choices[key]) ?? SEED_SLOTS.find(key => choices[key] === replace);
+    if (!slot) throw Error('Choose a flower to put away.');
+    choices[slot] = item.id;
+  }
+  return choices;
+}
+
+export function adjustKit(state, id, balance, replace) {
   const item = itemFor(id);
   if (!item) throw Error('Unknown garden item');
   const kit = state.gardenKit ?? {owned:[], choices:{}};
+  const choices = proposedChoices(kit.choices, item, replace);
   if (!kit.owned.includes(id)) {
     if (balance < item.cost) throw Error('You need more leaves for this item.');
     kit.owned.push(id);
+    if (item.companion) (kit.sown ??= {})[id] = state.logs.length;
   }
-  if (kit.choices[item.group] === id) delete kit.choices[item.group];
-  else kit.choices[item.group] = id;
+  kit.choices = choices;
+  if (!canRotate(kit)) delete kit.rotate;
   state.gardenKit = kit;
 }
 
@@ -163,6 +227,9 @@ export function gardenPrint(all, books, choices = {}, night = false, records = [
 
 export function validPrint(print) {
   if (!validChoices(print?.choices) || typeof print.night !== 'boolean') return false;
+  if (print.companions !== undefined && (!Array.isArray(print.companions)
+    || new Set(print.companions).size !== print.companions.length
+    || !print.companions.every(id => itemFor(id)?.companion && planted(print.choices).includes(id)))) return false;
   const counts = ['Writing','Editing','Planning','Research','sessions','books'];
   if (print.goals !== undefined || print.version === 2) counts.push('goals');
   if (!counts.every(key => Number.isSafeInteger(print[key]) && print[key] >= 0)) return false;

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {sessionAmount} from '../session.js';
-import {VISITORS, gardenPrint, goalFlower, validPrint, visibleVisitors} from '../cultivation.js';
+import {CATALOG, VISITORS, gardenPrint, goalFlower, planted, rotateSeeds, validPrint, visibleVisitors} from '../cultivation.js';
 import {
   BACKUP, KEY, collectGoals, draftPace, weekReport, weekStart, weekMilestones, discoverySource, endpaper, selectGardenItem, activeLogs, calendar, dayKey, elapsed, finish, garden, newProject, pauseTimer,
   milestoneDates, monthCalendar, persist, progress, readJournal, rewardFor, timeMilestone, totals, validDay, weekOf
@@ -316,6 +316,71 @@ test('purchases debit once and never change historical receipts or a bound book'
   ]) assert.throws(()=>readJournal(JSON.stringify({...s,gardenKit:kit})),/Invalid journal/);
   s.books[1].endpaper.choices.seed = '<unknown>';
   assert.throws(()=>readJournal(JSON.stringify(s)),/Invalid journal/);
+});
+
+test('heirloom purchases use new sessions across projects and preserve the garden bound into a book', () => {
+  const s = readJournal(JSON.stringify({title:'Summer', goal:50000, logs:[log(17500,'Writing',{reward:6970})]}));
+  const restore = () => readJournal(JSON.stringify(s));
+  assert.equal(garden(s).balance,7000);
+  for (const id of ['orchid','moonflower','echinacea']) selectGardenItem(s,id);
+  assert.equal(garden(s).balance,300);
+  const saved = structuredClone(s);
+  assert.throws(()=>selectGardenItem(s,'tiger'),/Choose a flower/);
+  assert.throws(()=>selectGardenItem(s,'tiger','indigo'),/Choose a flower/);
+  assert.throws(()=>selectGardenItem(s,'dahlia','orchid'),/more leaves/);
+  assert.deepEqual(s,saved);
+  selectGardenItem(s,'moonflower');
+  selectGardenItem(s,'tiger');
+  assert.deepEqual(planted(garden(restore()).print.choices),['orchid','tiger','echinacea']);
+  s.logs.push(log(2,'Research'));
+  newProject(s,'Autumn',30000);
+  s.logs.push(log(2,'Editing',{projectId:s.activeId}));
+  assert.equal(garden(restore()).print.companions,undefined);
+  assert.deepEqual(garden(s).companions.map(c=>c.remaining),[1,1,1]);
+  s.logs.push(log(2,'Planning',{projectId:s.activeId}));
+  assert.deepEqual(garden(restore()).print.companions,['orchid','echinacea']);
+  selectGardenItem(s,'moonflower','tiger');
+  assert.equal(garden(s).balance,23);
+  finish(s,{title:'Autumn'});
+  selectGardenItem(s,'orchid');
+  const print = endpaper(restore(),0);
+  assert.deepEqual(print.companions,['orchid','moonflower','echinacea']);
+  assert.deepEqual(garden(s).print.companions,['moonflower','echinacea']);
+  for (const companions of [['lily'],['orchid','orchid'],['unknown'],null])
+    assert.ok(!validPrint({...print,companions}));
+  for (const change of [
+    {sown:{}}, {sown:{...s.gardenKit.sown,orchid:5}}, {sown:{...s.gardenKit.sown,orchid:-1}},
+    {sown:{...s.gardenKit.sown,tiger:1}}, {choices:{seed2:'tiger',seed3:'tiger'}},
+    {choices:{seed4:'tiger'}}, {rotate:true}, {rotate:1}
+  ]) assert.throws(()=>readJournal(JSON.stringify({...s,gardenKit:{...s.gardenKit,...change}})),/Invalid journal/);
+});
+
+test('a full collection rotates without losing purchases or changing the cover or balance', () => {
+  const s = readJournal(JSON.stringify({title:'The birds',goal:50000,logs:[log(300000)]}));
+  assert.equal(CATALOG.filter(c=>!c.companion).reduce((sum,c)=>sum+c.cost,0),1940);
+  const pairs = CATALOG.filter(c=>c.companion);
+  assert.equal(new Set(pairs.map(c=>c.companion.image)).size,6);
+  for (const item of CATALOG) selectGardenItem(s,item.id,s.gardenKit?.choices.seed);
+  const kit = s.gardenKit;
+  const balance = garden(s).balance;
+  const original = structuredClone(kit);
+  rotateSeeds(kit);
+  assert.deepEqual(kit,original);
+  kit.rotate = true;
+  const seen = new Set();
+  for (let i = 0; i < 30; i++) {
+    const last = planted(kit.choices);
+    rotateSeeds(kit);
+    const ids = planted(kit.choices);
+    assert.equal(new Set(ids).size,3);
+    assert.deepEqual(ids.slice(0,2),last.slice(1));
+    assert.ok(!last.includes(ids[2]));
+    seen.add(ids[2]);
+    assert.equal(kit.choices.cover,'claret');
+  }
+  assert.deepEqual(seen,new Set(CATALOG.filter(item=>item.group==='seed').map(item=>item.id)));
+  assert.deepEqual(kit.owned,original.owned);
+  assert.equal(garden(readJournal(JSON.stringify(s))).balance,balance);
 });
 
 test('a weekly plan follows the dates of sessions across active and finished manuscripts', () => {

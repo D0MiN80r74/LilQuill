@@ -2,17 +2,17 @@ import {
   KEY, TYPES, TIMED_TYPES, STAGES, activeLogs, current, dayKey, finish, garden, newProject, persist,
   weekReport, weekStart, weekMilestones, collectGoals,
   monthCalendar, pauseTimer, progress, readJournal, rewardFor, selectGardenItem, selectProject, sessionDay, timeMilestone, totals, validDay
-} from './model.js?v=16';
-import {views, bindThesaurus, bindHistory, action, covers, cover, dateLabel, stats, projectProgress, timeGoalFields} from './views.js?v=16';
-import {dayOptions, planFields, reflectionFields, reviewPanel, stepFields} from './planning.js?v=16';
+} from './model.js?v=17';
+import {views, bindThesaurus, bindHistory, action, covers, cover, dateLabel, stats, projectProgress, timeGoalFields} from './views.js?v=17';
+import {dayOptions, planFields, reflectionFields, reviewPanel, stepFields} from './planning.js?v=17';
 import {escape, num, leaves, minutes, words, percent} from './format.js?v=15';
 import {icon} from './icons.js?v=4';
-import {dailyRecord, flowers, milestoneRecord, monthView, stamp as flowerStamp} from './activity.js?v=16';
-import {displayTimer, timerView} from './stopwatch.js?v=16';
-import {bindSession, sessionAmount, sessionFields} from './session.js?v=16';
-import {art} from './landscape.js?v=15';
-import {CATALOG, goalFlower} from './cultivation.js?v=15';
-import {herbarium, cabinet, visitorsPage, visitorRecord, flowerRecord, itemRecord, bookGarden, journalCover} from './garden.js?v=16';
+import {dailyRecord, flowers, milestoneRecord, monthView, stamp as flowerStamp} from './activity.js?v=17';
+import {displayTimer, timerView} from './stopwatch.js?v=17';
+import {bindSession, sessionAmount, sessionFields} from './session.js?v=17';
+import {art} from './landscape.js?v=17';
+import {CATALOG, goalFlower, rotateSeeds} from './cultivation.js?v=17';
+import {herbarium, cabinet, visitorsPage, visitorRecord, flowerRecord, itemRecord, bookGarden, journalCover} from './garden.js?v=17';
 
 const $ = selector => document.querySelector(selector);
 const main = $('main');
@@ -224,9 +224,11 @@ function logSession(initialDate = dayKey(), timer) {
       current(next).nextStep = makeStep(stepType, step, stepDay);
     }
     next.logs.push(entry);
+    rotateSeeds(next.gardenKit);
     const first = state.goalFlowers.length;
     const blooms = collectGoals(next, date);
     const after = garden(next);
+    const friends = after.companions.filter((c,i) => !c.remaining && before.companions[i].remaining);
     const grown = after.stage > before.stage;
     const flower = after.specimens.find((p, i) => p.earned && !before.specimens[i].earned);
     const arrivals = after.visitors.filter((v, i) => v.earned && !before.visitors[i].earned);
@@ -263,8 +265,10 @@ function logSession(initialDate = dayKey(), timer) {
       entry.completedStep && headline !== 'One step finished' && 'Step finished',
       reached && weekly.activity && 'Weekly goal met',
       blooms && (blooms === 1 ? goalFlower(next.goalFlowers, first).name + ' in bloom' : blooms + ' goal flowers'),
-      visitor && visitorNotice].filter(Boolean).join(' · ');
-    const discovery = visitor ?? (blooms && goalFlower(next.goalFlowers, first));
+      visitor && visitorNotice,
+      friends.length === 1 ? friends[0].name + ' discovered' : friends.length && friends.length + ' heirloom visitors discovered'
+    ].filter(Boolean).join(' · ');
+    const discovery = friends[0] ?? visitor ?? (blooms && goalFlower(next.goalFlowers, first));
     if (!commit(next, {type, day:date, headline, detail, discovery})) return;
     for (let i = first; i < first + blooms; i++) {
       $('.plate .goal-flower.' + goalFlower(next.goalFlowers, i).image)?.classList.add('opening');
@@ -509,18 +513,25 @@ function showPlant(p) {
     <p>${p.need || 'Wild rose · Rosa canina'}</p>`);
 }
 
-function inspectItem(i) {
+function inspectItem(i, source, replacement) {
   const item = CATALOG[i];
-  const {label, body, used} = itemRecord(state, garden(state), i);
+  const {label, body, used, replace} = itemRecord(state, garden(state), i, replacement);
   const confirm = () => {
     const next = structuredClone(state);
-    selectGardenItem(next, item.id);
-    const active = next.gardenKit.choices[item.group] === item.id;
-    if (commit(next, item.name + (active ? ' selected.' : ' put away.'))) {
-      document.querySelector(`[data-action=inspect][data-index="${i}"]`)?.focus({preventScroll:true});
+    selectGardenItem(next, item.id, replace);
+    const message = used ? ' put away.' : item.group === 'cover' ? ' selected.' : ' planted.';
+    if (commit(next, item.name + message)) {
+      const key = `[data-action=inspect][data-index="${i}"]`;
+      const section = source.closest('.catalog') ? '.catalog' : '.seed-border';
+      (document.querySelector(section + ' ' + key) ?? document.querySelector('.shop-tabs [aria-current]'))?.focus({preventScroll:true});
     }
   };
   modal(item.name, body, label ? confirm : null, label);
+  const select = dialog.querySelector('[name=replace]');
+  if (select) {
+    select.onchange = () => inspectItem(i, source, select.value);
+    if (replacement) select.focus({preventScroll:true});
+  }
   const buttons = dialog.querySelectorAll('.comparison button');
   const studies = dialog.querySelectorAll('.studies > div');
   const submit = dialog.querySelector('[type=submit]');
@@ -532,6 +543,7 @@ function inspectItem(i) {
       });
       // Only offer a purchase or switch while the new choice is visible.
       if (submit && !used) submit.disabled = index === 0;
+      if (select) select.disabled = index === 0;
     };
   });
 }
@@ -571,6 +583,10 @@ const actions = {
     const v = garden(state).visitors[i];
     modal(v.name, visitorRecord(state,v));
   },
+  companion: i => {
+    const v = garden(state).companions[i];
+    modal(v.name, visitorRecord(state,v));
+  },
   inspect: inspectItem,
   endpaper: i => modal('Garden endpapers', bookGarden(state,i)),
   cover: () => modal('Journal cover', journalCover(state.gardenKit.choices.cover) +
@@ -588,6 +604,11 @@ document.addEventListener('click', event => {
   if (button && !button.disabled) actions[button.dataset.action](Number(button.dataset.index), button);
 });
 document.addEventListener('change', ({target}) => {
+  if (target.id === 'rotate-seeds') {
+    const next = structuredClone(state);
+    next.gardenKit.rotate = target.checked;
+    if (!save(next)) target.checked = !target.checked;
+  }
   if (target.id === 'period') {
     for (const panel of document.querySelectorAll('[data-period]')) panel.hidden = panel.dataset.period !== target.value;
   }

@@ -1006,7 +1006,7 @@ async function narrowLayouts() {
   await page.locator('.source-line').waitFor();
   await layout(page);
   await page.locator('.balance').click();
-  for (const tab of ['Rare seeds','Covers']) {
+  for (const tab of ['Rare seeds','Heirlooms','Covers']) {
     await page.getByRole('link',{name:tab,exact:true}).click();
     await page.locator('.shop-tabs [aria-current]').filter({hasText:tab}).waitFor();
     await layout(page);
@@ -1341,7 +1341,7 @@ async function goalGarden(width,height) {
   for (const category of ['setting','palette']) {
     await page.goto(url+'#garden/cabinet/'+category);
     await page.locator('.catalog.seed').waitFor();
-    assert.deepEqual(await page.locator('.shop-tabs a').allTextContents(),['Rare seeds','Covers']);
+    assert.deepEqual(await page.locator('.shop-tabs a').allTextContents(),['Rare seeds','Heirlooms','Covers']);
   }
   assert.deepEqual(await read(page),original);
   await navigate(page,'Home');
@@ -1366,7 +1366,7 @@ async function livingGarden(width, height) {
   const press = name => click(page, name);
   const text = selector => page.locator(selector).innerText();
   const link = name => page.getByRole('link', {name, exact:true}).click();
-  const inspect = i => page.locator(`[data-action=inspect][data-index="${i}"]`).click();
+  const inspect = i => page.locator(`.catalog [data-action=inspect][data-index="${i}"]`).click();
   await navigate(page,'Garden');
   assert.equal(await page.locator('.living-garden .bee').count(),0);
   await page.locator('.balance').click();
@@ -1445,7 +1445,7 @@ async function livingGarden(width, height) {
   await inspect(0);
   await press('Use in garden');
   assert.equal(await text('.balance'),'1,850 leaves');
-  assert.deepEqual(await page.locator('.shop-tabs a').allTextContents(), ['Rare seeds','Covers']);
+  assert.deepEqual(await page.locator('.shop-tabs a').allTextContents(), ['Rare seeds','Heirlooms','Covers']);
   await inspect(1);
   await press('Current');
   assert.ok(await page.locator('.studies .himalayan:visible').isVisible());
@@ -1522,8 +1522,108 @@ async function livingGarden(width, height) {
 }
 
 
+async function heirlooms(width, height) {
+  const page = await open(width, height);
+  const press = name => click(page,name);
+  const inspect = name => page.locator('.catalog button').filter({hasText:name}).click();
+  const text = selector => page.locator(selector).innerText();
+  const cabinet = async () => {
+    await page.locator('.balance').click();
+    await page.getByRole('link',{name:'Heirlooms'}).click();
+    await page.locator('.catalog.heirloom').waitFor();
+  };
+  const original = {title:'The Glass Orchard',goal:50000,night:width===390,
+    gardenKit:{owned:['lily','indigo'],choices:{seed:'lily',cover:'indigo'}},
+    logs:[{type:'Writing',n:17500,date:'2026-05-04',reward:7165}]};
+  await seed(page, JSON.stringify(original));
+  await cabinet();
+  assert.equal(await text('.balance'),'7,000 leaves');
+  assert.equal(await page.locator('.catalog.heirloom button').count(),6);
+  await capture(page,'heirloom-cabinet');
+  await inspect('Cattleya orchid');
+  const scene = page.locator('.studies > div[aria-hidden=false]');
+  assert.equal(await scene.locator('.planted-seed').count(),2);
+  assert.ok(await scene.locator('.morpho').isVisible());
+  await press('Current');
+  assert.ok(await button(page,'Get for 3,600 leaves').isDisabled());
+  assert.equal(await scene.locator('.planted-seed').count(),1);
+  await press('Close');
+  assert.deepEqual(await read(page),original);
+  await inspect('Cattleya orchid');
+  await press('Get for 3,600 leaves');
+  await inspect('Purple coneflower');
+  await press('Get for 1,000 leaves');
+  await page.reload();
+  assert.equal(await text('.balance'),'2,400 leaves');
+  assert.equal(await page.locator('.border-flower').count(),3);
+  await inspect('Apricot dahlia');
+  assert.match(await text('dialog'),/Collect 300 more/);
+  assert.equal(await page.locator('dialog [type=submit]').count(),0);
+  await press('Close');
+  await inspect('Blue larkspur');
+  await page.selectOption('dialog select','orchid');
+  assert.equal(await scene.locator('.orchid').count(),0);
+  assert.ok(await scene.locator('.larkspur').isVisible());
+  assert.ok(await scene.locator('.lily').isVisible());
+  await capture(page,'choose-planting');
+  await press('Get for 1,500 leaves');
+  assert.equal(await text('.balance'),'900 leaves');
+  assert.deepEqual((await read(page)).gardenKit.choices,{seed:'lily',seed2:'larkspur',seed3:'echinacea',cover:'indigo'});
+  await navigate(page,'Home');
+  assert.equal(await page.locator('.plate .companion').count(),0);
+  await log(page,'Editing',20);
+  await log(page,'Planning',10);
+  await page.reload();
+  await cabinet();
+  assert.equal(await page.locator('.catalog .pair-name').filter({hasText:'1 session to go'}).count(),3);
+  await navigate(page,'Home');
+  await log(page,'Research',10);
+  assert.match(await text('#notice'),/3 heirloom visitors discovered/);
+  assert.equal(await text('.percent'),'35%');
+  assert.equal(await page.locator('.plate .companion').count(),2);
+  await cabinet();
+  await inspect('Cattleya orchid');
+  assert.equal(await scene.locator('.companion').count(),3);
+  await press('Use in garden');
+  assert.equal(await text('.balance'),'920 leaves');
+  assert.equal(await page.locator('#rotate-seeds').isChecked(),false);
+  await page.check('#rotate-seeds');
+  await page.reload();
+  assert.ok(await page.locator('#rotate-seeds').isChecked());
+  await capture(page,'heirlooms-planted');
+  await navigate(page,'Home');
+  assert.equal(await page.locator('.plate .planted-seed').count(),3);
+  assert.equal(await page.locator('.plate .companion').count(),3);
+  await capture(page,'heirloom-home');
+  await navigate(page,'Garden');
+  await capture(page,'heirloom-garden');
+  await page.locator('a[href="#garden/visitors"]').click();
+  await button(page,'Blue morpho Cattleya orchid').click();
+  assert.match(await text('dialog'),/3 sessions after bringing home the Cattleya orchid/);
+  await capture(page,'heirloom-visitor');
+  await press('View journal entry');
+  assert.match(await text('dialog'),/Research/);
+  await press('Close');
+  await navigate(page,'Home');
+  await log(page,'Writing',100);
+  assert.equal(await text('.balance'),'925 leaves');
+  assert.deepEqual((await read(page)).gardenKit.choices,{seed:'larkspur',seed2:'echinacea',seed3:'lily',cover:'indigo'});
+  await cabinet();
+  await press('Manage Blue larkspur');
+  await press('Put away');
+  assert.equal(await page.locator('#rotate-seeds').count(),0);
+  await page.reload();
+  assert.equal((await read(page)).gardenKit.choices.seed,undefined);
+  assert.equal(await text('.balance'),'925 leaves');
+  await page.close();
+  console.log('Passed heirloom pairs, three plantings, free swaps and rotation',width);
+}
+
 try {
   await planning(390, 844);
+  await heirlooms(390, 844);
+  await heirlooms(1280, 900);
+  await heirlooms(320, 640);
   await sessionEntry(390, 844);
   await sessionEntry(1280, 900);
   await sessionEntry(320, 640);
