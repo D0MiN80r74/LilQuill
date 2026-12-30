@@ -1,9 +1,9 @@
-import {STAGES, discoverySource, endpaper} from './model.js?v=14';
-import {CATALOG, SPECIES, VISITORS, itemFor, goalFlower} from './cultivation.js?v=14';
-import {art, landscape} from './landscape.js?v=14';
-import {activityCollection} from './activity.js?v=14';
+import {STAGES, discoverySource, endpaper} from './model.js?v=15';
+import {CATALOG, SPECIES, VISITORS, itemFor, goalFlower} from './cultivation.js?v=15';
+import {art, landscape} from './landscape.js?v=15';
+import {activityCollection} from './activity.js?v=15';
 import {icon, divider} from './icons.js?v=4';
-import {escape, leaves, minutes, num, words} from './format.js';
+import {escape, leaves, minutes, num, words} from './format.js?v=15';
 
 const gardenLink = '<a href="#garden" class="link"><span class="back">' + icon('arrow',17) + '</span> Garden</a>';
 const plateNo = i => ['I','II','III','IV','V','VI','VII','VIII','IX'][i];

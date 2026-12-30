@@ -2,22 +2,34 @@ import {
   KEY, TYPES, TIMED_TYPES, STAGES, activeLogs, current, dayKey, finish, garden, newProject, persist,
   weekReport, weekStart, weekMilestones, collectGoals,
   monthCalendar, pauseTimer, progress, readJournal, rewardFor, selectGardenItem, selectProject, sessionDay, timeMilestone, totals, validDay
-} from './model.js?v=14';
-import {views, bindThesaurus, bindHistory, action, covers, cover, dateLabel, stats, projectProgress, timeGoalFields} from './views.js?v=14';
-import {dayOptions, planFields, reflectionFields, reviewPanel, sessionStep, stepFields} from './planning.js?v=14';
-import {escape, num, leaves, minutes, words, percent} from './format.js';
+} from './model.js?v=15';
+import {views, bindThesaurus, bindHistory, action, covers, cover, dateLabel, stats, projectProgress, timeGoalFields} from './views.js?v=15';
+import {dayOptions, planFields, reflectionFields, reviewPanel, sessionStep, stepFields} from './planning.js?v=15';
+import {escape, num, leaves, minutes, words, percent} from './format.js?v=15';
 import {icon} from './icons.js?v=4';
-import {dailyRecord, flowers, milestoneRecord, monthView, stamp as flowerStamp} from './activity.js?v=14';
-import {clockText, displayTimer, timerView} from './stopwatch.js?v=14';
-import {art} from './landscape.js?v=14';
-import {CATALOG, goalFlower} from './cultivation.js?v=14';
-import {herbarium, cabinet, visitorsPage, visitorRecord, flowerRecord, itemRecord, bookGarden, journalCover} from './garden.js?v=14';
+import {dailyRecord, flowers, milestoneRecord, monthView, stamp as flowerStamp} from './activity.js?v=15';
+import {clockText, displayTimer, timerView} from './stopwatch.js?v=15';
+import {art} from './landscape.js?v=15';
+import {CATALOG, goalFlower} from './cultivation.js?v=15';
+import {herbarium, cabinet, visitorsPage, visitorRecord, flowerRecord, itemRecord, bookGarden, journalCover} from './garden.js?v=15';
 
 const $ = selector => document.querySelector(selector);
 const main = $('main');
 const dialog = $('dialog');
 const notice = $('#notice');
 let state, raw, page, noticeTimer, renderedDay, selectedMonth;
+const palettes = ['Sage', 'Sand', 'White', 'Blue', 'Honey', 'Lilac'];
+
+function paletteOf(value) {
+  return palettes.find(name => name.toLowerCase() === value)?.toLowerCase() ?? 'sage';
+}
+
+function applyAppearance({palette, night}) {
+  const root = document.documentElement;
+  root.dataset.palette = paletteOf(palette);
+  root.dataset.theme = night ? 'evening' : 'paper';
+  $('meta[name="theme-color"]').content = getComputedStyle(root).getPropertyValue('--paper').trim();
+}
 
 const backupControls = `<p>Progress is stored only in this browser. Keep a copy before changing devices or clearing site data.</p>
   <div class="backup"><button type="button" class="link" data-action="export">${icon('download',17)}Export backup</button>
@@ -29,8 +41,7 @@ function render() {
   const [key, section, which] = location.hash.slice(1).split('/');
   page = Object.hasOwn(views, key) ? key : 'home';
   renderedDay = dayKey();
-  document.documentElement.dataset.theme = state.night ? 'evening' : 'paper';
-  $('meta[name="theme-color"]').content = state.night ? '#202923' : '#faf8f1';
+  applyAppearance(state);
   $('nav').innerHTML = Object.keys(views).map(k =>
     `<a href="#${k}" ${page === k ? 'aria-current="page"' : ''}>${icon(k, 19)}${k[0].toUpperCase() + k.slice(1)}</a>`).join('');
   const growth = garden(state);
@@ -106,6 +117,7 @@ function commit(next, message, restore = false) {
 }
 
 function modal(title, body, onSubmit, submit = 'Save changes') {
+  if (dialog.querySelector('.preferences')) applyAppearance(state);
   notice.textContent = '';
   dialog.innerHTML = `<div class="row"><h2 id="dialog-title">${escape(title)}</h2>${action('close', 'Close', 'close', 22)}</div>
     <form>${body}<div role="alert"></div>
@@ -194,7 +206,7 @@ function logSession(initialDate = dayKey(), timer) {
     </div>
     <label>Note <small>(optional)</small><textarea name="note" rows="2" maxlength="1000">${escape(timer?.note)}</textarea></label>
     ${sessionStep(project,initialType)}`,
-  ({type, amount, date, note, writingMinutes, done, step, stepType}) => {
+  ({type, amount, date, note, writingMinutes, done, step, stepType, stepDay}) => {
     const n = Number(amount);
     const writing = type === 'Writing';
     if (!TYPES.includes(type) || !Number.isInteger(n) || n < 1 || n > (writing ? 100000 : 1440)) {
@@ -217,7 +229,11 @@ function logSession(initialDate = dayKey(), timer) {
       entry.completedStep = project.nextStep;
       delete current(next).nextStep;
     }
-    if (step.trim() && !current(next).nextStep) current(next).nextStep = {type:stepType, text:step.trim()};
+    if (!current(next).nextStep && (step.trim() || stepDay)) {
+      if (!step.trim()) return error('Add a next step for that date or clear the date.');
+      if (stepDay && !validDay(stepDay)) return error('Choose a valid date for your next step.');
+      current(next).nextStep = makeStep(stepType, step, stepDay);
+    }
     next.logs.push(entry);
     const first = state.goalFlowers.length;
     const blooms = collectGoals(next, date);
@@ -423,17 +439,22 @@ function showBook(index, fresh = false) {
   </div>`);
 }
 
+function makeStep(type, text, day) {
+  return {type, text:text.trim(), ...(day ? {plannedDay:day} : {})};
+}
+
 function editStep() {
   const step = current(state).nextStep;
   modal('Next step', `<p class="subtitle">${escape(state.title)}</p>
     ${stepFields(step)}
-    <p class="plan-hint">You’ll see this on Home. Log a session to mark it finished.</p>
+    <p class="plan-hint">Tick this off when you log a session. You can change the date anytime.</p>
     ${step ? '<button class="plain" type="button" data-action="clearStep">Clear step</button>' : ''}`,
   form => {
     const text = form.step.trim();
     if (!text) return error('Write a small step to come back to.');
     const next = structuredClone(state);
-    current(next).nextStep = {type:form.stepType, text};
+    if (form.stepDay && !validDay(form.stepDay)) return error('Choose a valid date for your next step.');
+    current(next).nextStep = makeStep(form.stepType, text, form.stepDay);
     commit(next, 'Next step saved.');
   }, 'Save next step');
 }
@@ -484,15 +505,27 @@ function reflect(start) {
 
 function settings() {
   modal('Settings', `
-    <label>Default days per week<select name="weekly">${dayOptions(state.weekly)}</select></label>
-    <p>Each active day counts once, Monday to Sunday. A plan you set for a particular week takes priority. Rest days won’t affect your garden.</p>
-    <label class="option"><input type="checkbox" name="night" ${state.night ? 'checked' : ''}>Evening theme</label>
-    <label class="option"><input type="checkbox" name="sound" ${state.sound ? 'checked' : ''}>Celebration chime</label>
-    <h3>Journal data</h3>${backupControls}`, form => {
-    const next = {...structuredClone(state), weekly:Number(form.weekly), night:!!form.night, sound:!!form.sound};
+    <div class="preferences">
+      <fieldset><legend>Colour palette</legend>
+        <div class="colours">${palettes.map(name => {
+          const key = name.toLowerCase();
+          return `<label><input type="radio" name="palette" value="${key}" ${key === paletteOf(state.palette) ? 'checked' : ''}>
+            <span class="sample" data-palette="${key}"><i>${icon('check',14)}</i>${name}</span></label>`;
+        }).join('')}</div>
+      </fieldset>
+      <label class="option">Evening theme<input type="checkbox" name="night" ${state.night ? 'checked' : ''}></label>
+      <label class="option">Celebration chime<input type="checkbox" name="sound" ${state.sound ? 'checked' : ''}></label>
+      <label class="weekly-default">Default days per week<select name="weekly">${dayOptions(state.weekly)}</select></label>
+    </div>
+    <details class="data-tools"><summary>Back up or restore journal</summary>${backupControls}</details>`, form => {
+    const next = {...structuredClone(state), palette:paletteOf(form.palette), weekly:Number(form.weekly), night:!!form.night, sound:!!form.sound};
     collectGoals(next);
     commit(next, 'Preferences saved.');
   });
+  // The preview is temporary, including on Escape and failed writes.
+  const fields = $('dialog form').elements;
+  $('.preferences').onchange = () => applyAppearance({palette:fields.palette.value, night:fields.night.checked});
+  dialog.addEventListener('close', () => applyAppearance(state), {once:true});
 }
 
 function download() {

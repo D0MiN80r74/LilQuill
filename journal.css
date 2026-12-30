@@ -18,43 +18,12 @@
   font-display: swap;
 }
 :root {
-  --paper: #faf8f1;
-  --ink: #282f29;
-  --green: #3d5b48;
-  --sage: #728164;
-  --time: #b77b4b;
-  --muted: #63685d;
-  --line: #d7d6c8;
-  --stroke: #858979;
-  --wash: #ebede2;
-  --track: #e4e4d7;
-  --input: #fffdf7;
-  --button: #3d5945;
-  --on-button: #fffcf4;
-  --error: #983f2c;
   --serif: Newsreader, Georgia, serif;
   --max: 1040px;
   --width: min(86%, var(--max));
   font: 16px/1.5 'DM Sans', sans-serif;
   color: var(--ink);
   background: var(--paper);
-}
-:root[data-theme=evening] {
-  color-scheme: dark;
-  --paper: #202923;
-  --ink: #f3efe1;
-  --green: #c4d6ad;
-  --sage: #afc098;
-  --time: #e7b17f;
-  --muted: #c1c3b6;
-  --line: #48554a;
-  --stroke: #9ba48f;
-  --wash: #344337;
-  --track: #424e42;
-  --input: #253129;
-  --button: #c5d6b2;
-  --on-button: #1a3225;
-  --error: #ffad9c;
 }
 * { box-sizing: border-box }
 body, h1, h2, h3, p, ol, ul, dl, dd, fieldset { margin: 0; padding: 0 }
@@ -85,7 +54,7 @@ svg { display: block; flex-shrink: 0 }
 img { display: block; max-width: 100% }
 ul, ol { list-style: none }
 [hidden] { display: none !important }
-:focus-visible { outline: 2px solid var(--green); outline-offset: 4px }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px }
 main:focus { outline: none }
 .sr, .skip:not(:focus), fieldset input {
   position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden
@@ -108,8 +77,8 @@ h3 { font-size: 1.4rem; letter-spacing: -.015em }
   border-radius: 7px;
 }
 .primary { background: var(--button); color: var(--on-button); min-height: 51px }
-.secondary { border: 1px solid var(--stroke); color: var(--green) }
-.link, .plain { font-weight: 550; font-size: .91rem; color: var(--green) }
+.secondary { border: 1px solid var(--stroke); color: var(--accent) }
+.link, .plain { font-weight: 550; font-size: .91rem; color: var(--accent) }
 .icon { min-width: 44px; border-radius: 50%; color: var(--muted) }
 header { border-bottom: 1px solid var(--line) }
 .masthead {
@@ -129,21 +98,20 @@ header { border-bottom: 1px solid var(--line) }
   color: var(--ink);
   padding-top: .2em;
 }
-.brand img { width: 36px; margin-top: -.3em }
-[data-theme=evening] .brand img { filter: brightness(2.5) }
+.brand svg { width: 36px; margin-top: -.3em }
 nav { display: flex; gap: clamp(18px, 2.45vw, 40px); align-self: stretch }
 nav a { color: var(--muted); font-size: .99rem; font-weight: 500; position: relative }
-nav [aria-current] { color: var(--green); font-weight: 650 }
+nav [aria-current] { color: var(--accent); font-weight: 650 }
 nav [aria-current]::after {
   content: "";
   position: absolute;
   bottom: -1px;
   height: 2px;
-  background: var(--green);
+  background: var(--accent);
   inset-inline: 0;
 }
 .utilities { justify-self: end; gap: 10px; margin-right: -10px }
-.balance { color: var(--green); font-size: .92rem; font-weight: 550; gap: 7px }
+.balance { color: var(--accent); font-size: .92rem; font-weight: 550; gap: 7px }
 .balance svg { fill: var(--wash) }
 .utilities .balance::after { content: ""; height: 21px; margin-left: 15px; border-left: 1px solid var(--line) }
 main { margin: auto; width: var(--width); padding-bottom: 60px }
@@ -158,7 +126,7 @@ main { margin: auto; width: var(--width); padding-bottom: 60px }
   gap: 9px;
   font-size: .755rem;
   line-height: 1.5;
-  color: var(--green);
+  color: var(--accent);
   text-transform: uppercase;
   letter-spacing: .15em;
   font-weight: 650;
@@ -166,25 +134,30 @@ main { margin: auto; width: var(--width); padding-bottom: 60px }
 .title { display: flex; align-items: center; gap: 9px; margin: 10px 0 33px }
 .title h1 { min-width: 0; font-size: clamp(3.25rem, 4.9vw, 3.9rem); line-height: 1.06 }
 .title .icon { margin-top: -7px }
-.count { align-items: baseline; color: var(--muted); font-size: 1.07rem; font-weight: 450 }
-.count strong { color: var(--ink); font: 460 2.2rem/1 var(--serif); letter-spacing: -.035em }
-.slash { margin: 0 4px; color: var(--stroke) }
-.percent { font-size: .95rem; color: var(--green); font-weight: 600; gap: 6px }
-.meter { margin: 4px 0 30px }
+.count { width: 100%; align-items: baseline; text-align: left; color: var(--muted); font-size: .96rem; font-weight: 450; padding-bottom: 10px }
+.count strong, .percent { display: block; color: var(--ink); font: 460 2.25rem/1.1 var(--serif); letter-spacing: -.035em }
+.goal-label { color: var(--accent); text-align: right; font-weight: 500; flex-shrink: 0 }
+.goal-label svg { display: inline; vertical-align: middle }
+.percent { color: inherit; font-size: 1.9rem }
+.count:hover .goal-label { text-decoration: underline; text-underline-offset: 4px }
+.meter { margin: 0 0 25px }
 .meter:has(+ .time-summary) { margin-bottom: 8px }
 .time-summary {
   display: flex;
   justify-content: flex-start;
   flex-wrap: wrap;
-  gap: 8px 20px;
-  padding: 7px 0;
-  margin-bottom: 17px;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 0;
+  margin-bottom: 11px;
   font-size: .88rem;
   color: var(--muted);
 }
-.time-summary > span { display: flex; align-items: center; gap: 6px }
-.time-summary strong { font-weight: 550; color: var(--ink) }
-.time-summary svg { color: var(--green) }
+.time-summary > span { flex: 1 1 25%; min-width: 0; text-align: left }
+.time-summary > span > span { display: flex; align-items: center; gap: 5px }
+.time-summary strong { display: block; margin-top: 3px; font-weight: 550; color: var(--ink); font-variant-numeric: tabular-nums }
+.time-summary strong svg { display: inline; vertical-align: middle }
+.time-summary svg { color: var(--accent) }
 .time-summary:hover strong { text-decoration: underline; text-underline-offset: 4px }
 progress {
   display: block;
@@ -198,8 +171,8 @@ progress {
   overflow: hidden;
 }
 progress::-webkit-progress-bar { background: var(--track) }
-progress::-webkit-progress-value { background: var(--sage) }
-progress::-moz-progress-bar { background: var(--sage) }
+progress::-webkit-progress-value { background: var(--fill) }
+progress::-moz-progress-bar { background: var(--fill) }
 .manuscript .primary { padding-inline: 29px; min-height: 55px; gap: 12px; font-size: 1.055rem }
 .plate {
   position: relative;
@@ -232,7 +205,7 @@ progress::-moz-progress-bar { background: var(--sage) }
   letter-spacing: .01em;
 }
 .figure span { margin: 0 4px }
-.divider { display: flex; align-items: center; gap: 20px; color: var(--sage) }
+.divider { display: flex; align-items: center; gap: 20px; color: var(--fill) }
 .divider::before, .divider::after { content: ""; height: 1px; background: var(--line); flex: 1 }
 .divider svg { width: 53px }
 .spread { margin-top: 38px; align-items: stretch }
@@ -256,7 +229,7 @@ progress::-moz-progress-bar { background: var(--sage) }
 }
 .sessions .symbol {
   width: 39px; height: 39px; border-radius: 50%;
-  flex-shrink: 0; color: var(--green); background: var(--wash)
+  flex-shrink: 0; color: var(--accent); background: var(--wash)
 }
 .sessions .planning { background: #f3e9db; color: #865331 }
 .sessions .editing { background: #e7e9eb; color: #535e74 }
@@ -295,7 +268,7 @@ progress::-moz-progress-bar { background: var(--sage) }
 .specimen span { font: 475 1.35rem var(--serif) }
 .specimen small { margin-top: 7px; font-family: 'DM Sans', sans-serif }
 .ranks li { display: flex; align-items: center; gap: 10px; padding: 8px 0; color: var(--muted) }
-.ranks .earned { color: var(--green); font-weight: 600 }
+.ranks .earned { color: var(--accent); font-weight: 600 }
 .ranks span { margin-left: auto; font-size: .92rem }
 .footnote { padding-top: 30px; border-top: 1px solid var(--line); margin-top: 45px; text-align: center }
 .collected { height: 290px; object-fit: contain; margin: 20px auto }
@@ -343,7 +316,7 @@ progress::-moz-progress-bar { background: var(--sage) }
 .book-details .stats { justify-content: center; gap: 16px }
 .book-details dd { font-size: 1.22rem }
 .book-details p { margin: 5px 0 }
-.book-details .reward { display: flex; justify-content: center; align-items: center; gap: 6px; color: var(--green); margin-top: 18px }
+.book-details .reward { display: flex; justify-content: center; align-items: center; gap: 6px; color: var(--accent); margin-top: 18px }
 blockquote, .note { white-space: pre-wrap }
 blockquote { margin: 20px 0; font: italic 1.25rem/1.4 var(--serif) }
 
@@ -360,17 +333,18 @@ dialog {
   border-radius: 12px;
   box-shadow: 0 20px 85px #18251e24;
 }
-dialog::backdrop { background: #17251e61 }
+dialog::backdrop { background: #18191f61 }
 dialog .icon { margin-right: -10px }
 dialog h2 { font-size: 2.08rem }
 dialog h3 { margin: 25px 0 10px }
 dialog p { margin: 12px 0; line-height: 1.55 }
 dialog .primary { width: 100%; margin-top: 22px }
 .subtitle { margin: 2px 0 22px }
-.goal-section { margin: 24px 0 9px; color: var(--green) }
+.goal-section { margin: 24px 0 9px; color: var(--accent) }
 .goal-section h3 { margin: 0; padding-top: .14em }
 .goal-section strong { font-weight: 600 }
 .word-caption { margin-top: 9px }
+.time-hint, dialog .writing-pace { font-size: .89rem }
 .breakdown > div {
   display: grid;
   grid-template-columns: auto 1fr;
@@ -389,7 +363,7 @@ dialog .primary { width: 100%; margin-top: 22px }
 .time-meter progress::-webkit-progress-value { background: var(--time) }
 .time-meter progress::-moz-progress-bar { background: var(--time) }
 .time-settings { margin: 13px 0 5px }
-.time-settings summary { padding: 12px 0; cursor: pointer; font-size: .96rem; font-weight: 550; color: var(--green) }
+.time-settings summary { padding: 12px 0; cursor: pointer; font-size: .96rem; font-weight: 550; color: var(--accent) }
 .time-settings p { margin-top: 0; font-size: .87rem }
 .time-inputs { display: grid; grid-template-columns: 1.35fr 1fr 1fr; align-items: center; gap: 9px; margin: 18px 0 }
 .time-inputs span { font-size: .92rem }
@@ -409,7 +383,7 @@ input, select, textarea {
   font-weight: 400;
   margin-top: 6px;
   background: var(--input);
-  accent-color: var(--green);
+  accent-color: var(--accent);
 }
 textarea { resize: vertical }
 label + .link { margin-top: 12px }
@@ -417,8 +391,8 @@ label + .link { margin-top: 12px }
 .types label { flex: 1 }
 .types span, .swatches span { display: flex; justify-content: center; gap: 6px; align-items: center; border-radius: 5px }
 .types span { width: 100%; min-height: 44px; font-size: .9rem }
-.types :checked + span { background: var(--input); color: var(--green); box-shadow: 0 1px 5px #0001 }
-fieldset input:focus-visible + span { outline: 2px solid var(--green); outline-offset: 2px }
+.types :checked + span { background: var(--input); color: var(--accent); box-shadow: 0 1px 5px #0001 }
+fieldset input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px }
 .swatches { display: flex; gap: 10px; flex-wrap: wrap }
 .swatches legend { margin-bottom: 7px }
 .swatches span { width: 44px; height: 44px; color: white }
@@ -449,9 +423,9 @@ fieldset input:focus-visible + span { outline: 2px solid var(--green); outline-o
 #notice:empty { display: none }
 @media (hover:hover) {
   .primary:hover { opacity: .91 }
-  .icon:hover, .secondary:hover { background: var(--wash); color: var(--green) }
+  .icon:hover, .secondary:hover { background: var(--wash); color: var(--accent) }
   .link:hover, .plain:hover, .eyebrow:hover { text-decoration: underline; text-underline-offset: 4px }
-  nav a:hover, .sessions button:hover, .projects button:hover { color: var(--green) }
+  nav a:hover, .sessions button:hover, .projects button:hover { color: var(--accent) }
   .plates button:enabled:hover img, .books button:hover .book { transform: translateY(-5px) }
 }
 @media (prefers-reduced-motion:no-preference) {
@@ -473,7 +447,7 @@ fieldset input:focus-visible + span { outline: 2px solid var(--green); outline-o
   nav { gap: 20px }
   nav a { font-size: .91rem; gap: 6px }
   .brand { font-size: 2rem }
-  .brand img { width: 32px }
+  .brand svg { width: 32px }
   .utilities { gap: 3px }
   .utilities .balance::after { margin-left: 5px }
   .plate { height: 365px }
@@ -505,7 +479,7 @@ fieldset input:focus-visible + span { outline: 2px solid var(--green); outline-o
   :root { --width: min(88%, 500px) }
   .masthead { padding-top: 9px; width: min(90%, 520px) }
   .brand { font-size: 1.85rem; gap: 5px }
-  .brand img { width: 29px }
+  .brand svg { width: 29px }
   .balance { font-size: .85rem }
   .utilities .balance::after { margin-left: 10px }
   nav a { font-size: .8rem; min-height: 57px; gap: 2px; flex-direction: column; min-width: 44px }
@@ -521,12 +495,12 @@ fieldset input:focus-visible + span { outline: 2px solid var(--green); outline-o
   .title h1 { font-size: clamp(2.35rem, 10.1vw, 3.1rem); text-align: center }
   .title .icon { margin-right: -24px; margin-top: -4px }
   .title .icon svg { width: 16px }
-  .count { font-size: .96rem }
-  .count strong { font-size: 1.94rem }
+  .count { font-size: .89rem }
+  .count strong { font-size: 2rem }
   progress { height: 7px }
   .meter { margin: 0 0 21px }
-  .percent { font-size: .86rem; gap: 4px }
-  .time-summary { margin-bottom: 10px; gap: 6px 14px; font-size: .82rem }
+  .percent { font-size: 1.72rem }
+  .time-summary { margin-bottom: 9px; gap: 8px; font-size: .84rem }
   .manuscript .primary { min-height: 51px; width: 100% }
   .divider { gap: 14px }
   .divider svg { width: 42px }
@@ -588,53 +562,56 @@ fieldset input:focus-visible + span { outline: 2px solid var(--green); outline-o
 .lookup button { padding-inline: 20px; flex-shrink: 0; white-space: nowrap }
 .jump-shelf { display: none }
 .headword { display: flex; align-items: center; min-width: 0 }
-.entries summary { cursor: pointer; color: var(--green); font-weight: 550; padding: 14px 0; margin-top: 12px }
+.entries summary { cursor: pointer; color: var(--accent); font-weight: 550; padding: 14px 0; margin-top: 12px }
 .dictionary { display: grid; grid-template-columns: minmax(0, 2.25fr) minmax(0, 1fr); gap: 6%; margin-top: 38px }
 .dictionary aside { padding-left: 14%; border-left: 1px solid var(--line) }
 .shelf img { width: 132px; margin: 24px auto 12px; filter: saturate(.72) }
 .shelf > small { display: block; margin-top: 32px; font-size: .78rem }
 .shelf a { text-decoration: underline; text-underline-offset: 3px }
 .shelf ul { margin-top: 15px }
+.shelf input { margin-top: 18px }
+.filter-status:empty { display: none }
+.filter-status { font-size: .87rem; margin-top: 7px }
 .shelf h3 { margin-top: 38px }
 .phrase-samples { margin-bottom: 36px }
 .phrase-samples > div { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 7%; margin-top: 14px }
 .phrase-samples button {
   justify-content: space-between; text-align: left; border-bottom: 1px solid var(--line);
-  font: italic 1.46rem/1.2 var(--serif); color: var(--green); padding: 15px 0 11px;
+  font: italic 1.46rem/1.2 var(--serif); color: var(--accent); padding: 15px 0 11px;
 }
 .entries [data-return] { margin: -12px 0 6px; text-align: left }
 .entries [data-return] svg { transform: rotate(180deg) }
 .discover ul { margin-top: 20px }
 .discover li, .choice { border-bottom: 1px solid var(--line) }
 .discover button { display: grid; grid-template-columns: 28% 1fr auto; text-align: left; justify-content: stretch; width: 100%; padding: 19px 0 16px }
-.discover button span { font: italic 1.65rem var(--serif); color: var(--green) }
+.discover button span { font: italic 1.65rem var(--serif); color: var(--accent) }
 .discover button small { font-size: .95rem }
 .result-title h2 { font-size: 2.6rem; font-style: italic; min-width: 0 }
 .result-title select { width: auto; padding: 7px 12px; margin: 0; font-size: .9rem }
 .choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 5% }
 .choice { display: flex; align-items: center }
 .choice .word { flex: 1; min-width: 0; flex-direction: column; align-items: flex-start; gap: 4px; padding: 12px 0; text-align: left }
-.word span { font: 480 1.32rem/1.2 var(--serif); padding-top: .12em; color: var(--green) }
+.word span { font: 480 1.32rem/1.2 var(--serif); padding-top: .12em; color: var(--accent) }
 .word small { line-height: 1.35 }
 .choice .icon { color: var(--muted) }
-.lexicon .icon[aria-pressed=true] svg { fill: var(--green); color: var(--green) }
+.lexicon .icon[aria-pressed=true] svg { fill: var(--accent); color: var(--accent) }
 .sense { margin-top: 28px }
 .sense + .sense { margin-top: 40px }
-.sense > small, .sense h4 { font-size: .76rem; font-weight: 650; text-transform: uppercase; letter-spacing: .1em; color: var(--green) }
+.sense > small, .sense h4 { font-size: .76rem; font-weight: 650; text-transform: uppercase; letter-spacing: .1em; color: var(--accent) }
 .sense h4 { margin: 16px 0 0; font-size: .69rem; color: var(--muted) }
 .sense h3 { margin: 6px 0 9px; line-height: 1.3; font-weight: 420; font-size: 1.54rem }
 .sense h3::first-letter { text-transform: uppercase }
 .sense .example {
-  border-left: 2px solid var(--sage); padding: 4px 0 2px 15px; margin: 14px 0;
+  border-left: 2px solid var(--fill); padding: 4px 0 2px 15px; margin: 14px 0;
   font: italic 1.26rem/1.5 var(--serif); color: var(--ink);
 }
-.sense .example strong { color: var(--green); font-weight: 650 }
+.sense .example strong { color: var(--accent); font-weight: 650 }
 .suggestions, .related { display: flex; align-items: center; flex-wrap: wrap; gap: 0 16px; margin-top: 8px; color: var(--muted); font-size: .92rem }
-.jump { text-decoration: underline; text-underline-offset: 4px; color: var(--green); font-weight: 550 }
+.jump { text-decoration: underline; text-underline-offset: 4px; color: var(--accent); font-weight: 550 }
 .entries > p { margin-top: 12px }
 .entries .root-note { font-size: .91rem; margin-top: 2px }
 .entries .meaning {
-  font-size: .93rem; color: var(--green); font-weight: 550; width: 100%;
+  font-size: .93rem; color: var(--accent); font-weight: 550; width: 100%;
   border: 0; border-bottom: 1px solid var(--line); border-radius: 0;
   background-color: var(--paper); padding: 9px 0 11px; margin: 6px 0 0;
   min-height: 44px; cursor: pointer; text-overflow: ellipsis;

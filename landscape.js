@@ -1,5 +1,5 @@
-import {visibleVisitors, GOAL_FLOWERS, goalFlowerName, itemFor} from './cultivation.js?v=14';
-import {escape} from './format.js';
+import {visibleVisitors, GOAL_FLOWERS, goalFlowerName, itemFor} from './cultivation.js?v=15';
+import {escape} from './format.js?v=15';
 
 export function art(key) {
   const folder = ['rose','hips','bloom','butterfly','lavender','poppy','forget'].includes(key) ? '' : 'garden/';

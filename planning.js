@@ -1,6 +1,6 @@
-import {TYPES, current, draftPace, weekReport, weekStart} from './model.js?v=14';
-import {dayButton, stamp} from './activity.js?v=14';
-import {escape, num, words, minutes} from './format.js';
+import {TYPES, current, draftPace, weekReport, weekStart} from './model.js?v=15';
+import {dayButton, stamp} from './activity.js?v=15';
+import {escape, num, words, minutes} from './format.js?v=15';
 import {icon} from './icons.js?v=4';
 
 const measure = (type, value) => type === 'Writing' ? words(value) : minutes(value);
@@ -55,8 +55,7 @@ export function thisWeek(s) {
     Object.keys(targets).length || plan.focus ? '' : 'Writing, editing, planning and research all count.';
   return `<section class="week">
     <div class="row"><h2>This week</h2>
-      <button class="link" data-action="weekly" aria-label="Edit weekly plan, ${weekLabel(report)}">
-        ${dayProgress(report)} ${icon('edit', 15)}</button>
+      <span class="week-count">${dayProgress(report)}</span>
     </div>
     ${s.projects.length > 1 || s.books.length ? '<small>All manuscripts</small>' : ''}
     <ol class="days">${days.map(day => `<li>${dayButton(day, true)}</li>`).join('')}</ol>
@@ -148,16 +147,22 @@ export function reflectionFields(report) {
 
 export function nextStepButton(s) {
   const step = current(s).nextStep;
+  const day = step?.plannedDay;
+  const planned = day ? new Date(day+'T12:00:00').toLocaleDateString('en-GB',
+    {day:'numeric', month:'short', year:day.slice(0,4) === String(new Date().getFullYear()) ? undefined : 'numeric'}) : '';
   return step ? `<button class="step-note" type="button" data-action="nextStep">
-    ${icon('bookmark',18)}<span><small>Next step · ${step.type}</small>${escape(step.text)}</span>${icon('edit',16)}</button>` :
+    ${icon('bookmark',18)}<span><small>Next step · ${step.type}${day ? ` · <time datetime="${day}">${planned}</time>` : ''}</small>${escape(step.text)}</span>${icon('edit',16)}</button>` :
     `<button class="plain add-step" type="button" data-action="nextStep">${icon('bookmark',16)}Set next step</button>`;
 }
 
 export function stepFields(step, type = 'Writing') {
   return `<label>Where will you pick up?<input name="step" maxlength="180" value="${escape(step?.text)}"
       placeholder="Check the ferry timetable"></label>
-    <label>Activity<select name="stepType">${TYPES.map(key =>
-      `<option ${key === (step?.type ?? type) ? 'selected' : ''}>${key}</option>`).join('')}</select></label>`;
+    <div class="session-meta step-fields">
+      <label>Activity<select name="stepType">${TYPES.map(key =>
+        `<option ${key === (step?.type ?? type) ? 'selected' : ''}>${key}</option>`).join('')}</select></label>
+      <label>Pick up on <small>(optional)</small><input type="date" name="stepDay" max="9999-12-31" value="${step?.plannedDay ?? ''}"></label>
+    </div>`;
 }
 
 export function sessionStep(project, type) {

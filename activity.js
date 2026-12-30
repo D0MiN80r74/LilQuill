@@ -1,6 +1,6 @@
-import {TYPES, RANKS, TIME_MILESTONES, dayKey, milestoneDates, monthCalendar, totals} from './model.js?v=14';
+import {TYPES, RANKS, TIME_MILESTONES, dayKey, milestoneDates, monthCalendar, totals} from './model.js?v=15';
 import {icon} from './icons.js?v=4';
-import {escape, words, minutes, leaves} from './format.js';
+import {escape, words, minutes, leaves} from './format.js?v=15';
 
 export const flowers = {Writing:'Wild rose', Editing:'Cornflower', Planning:'Calendula', Research:'Violet'};
 const measure = (type, n) => type === 'Writing' ? words(n) : minutes(n);

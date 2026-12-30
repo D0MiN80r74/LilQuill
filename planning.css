@@ -2,13 +2,13 @@
 .session-actions { display: flex; flex-wrap: wrap; gap: 14px 25px; align-items: center }
 .session-actions .plain { display: inline-flex; align-items: center; gap: 7px }
 .step-note {
-  width: 100%; text-align: left; gap: 12px; align-items: flex-start; color: var(--green);
+  width: 100%; text-align: left; gap: 12px; align-items: flex-start; color: var(--accent);
   padding: 9px 0 3px;
 }
 .step-note span { flex: 1; font: italic 1.29rem/1.32 var(--serif); color: var(--ink) }
 .step-note small {
   display: block; margin-bottom: 6px; font: 600 .74rem/1.45 'DM Sans', sans-serif;
-  text-transform: uppercase; letter-spacing: .09em; color: var(--green);
+  text-transform: uppercase; letter-spacing: .09em; color: var(--accent);
 }
 .step-note svg:last-child { margin-top: 3px }
 .step-note svg:first-child { fill: var(--wash) }
@@ -22,17 +22,21 @@
 .session-meta { display: flex; gap: 14px; align-items: flex-end }
 .session-meta label { min-width: 0; flex: 1 }
 .session-meta input[type=date] { min-width: 0; width: 100% }
+.step-fields { flex-wrap: wrap }
+.step-fields label { flex: 1 1 125px }
+.step-fields label:last-child { flex-basis: 162px }
+.week-count { display: inline-flex; align-items: center; gap: 5px; font-size: .91rem; font-weight: 550; color: var(--accent) }
 .session-meta .writing-time { flex: 0 1 40% }
 .writing-time small { font-size: .78rem }
 .session-step { margin-top: 9px }
 .session-step details { border-top: 1px solid var(--line); margin-top: 11px }
-.session-step summary { padding-top: 11px; min-height: 44px; color: var(--green); font-size: .93rem; cursor: pointer; font-weight: 550 }
+.session-step summary { padding-top: 11px; min-height: 44px; color: var(--accent); font-size: .93rem; cursor: pointer; font-weight: 550 }
 .session-step details label { margin-top: 7px }
 .session-step em { display: block; font: italic 1.16rem/1.35 var(--serif); margin-top: 4px }
 .session-step input[type=checkbox] { flex-shrink: 0 }
 .session-step .option { padding-top: 4px }
 .session-step + [role=alert]:empty + .primary { margin-top: 9px }
-.finished-preview { display: flex; gap: 6px; align-items: baseline; color: var(--green); font-size: .88rem; margin-top: 6px }
+.finished-preview { display: flex; gap: 6px; align-items: baseline; color: var(--accent); font-size: .88rem; margin-top: 6px }
 .finished-preview svg { align-self: flex-start; margin-top: 3px }
 
 /* Weekly goals share the journal's illustrated activity key. */
@@ -42,13 +46,13 @@
 }
 .intention {
   color: var(--ink); font: italic 1.28rem/1.35 var(--serif); padding: 4px 0 1px 14px;
-  margin: 14px 0; border-left: 2px solid var(--sage);
+  margin: 14px 0; border-left: 2px solid var(--fill);
 }
 .weekly-list li { display: flex; gap: 12px; align-items: center; padding: 9px 0 }
 .weekly-list img { width: 36px }
 .weekly-list li > div { flex: 1; min-width: 0 }
 .weekly-list .row { font-size: .91rem; gap: 8px }
-.weekly-list strong { font-size: .9rem; font-weight: 550; text-align: right; color: var(--green) }
+.weekly-list strong { font-size: .9rem; font-weight: 550; text-align: right; color: var(--accent) }
 .week-headline svg, .weekly-list strong svg { display: inline; vertical-align: middle }
 .weekly-list progress { height: 5px; margin: 6px 0 2px }
 .weekly-list + .week-note { margin-top: 12px }
@@ -61,7 +65,7 @@
 .week-review .note { margin: 0 0 16px }
 .week-review h3 { margin-top: 19px }
 .finished li { display: flex; gap: 10px; padding: 5px 0; font-size: .95rem }
-.finished svg { color: var(--green); margin-top: 2px }
+.finished svg { color: var(--accent); margin-top: 2px }
 .finished small { display: block; margin-top: 1px }
 .week-links { display: flex; justify-content: space-between; padding-top: 8px; border-top: 1px solid var(--line) }
 .weekly-list + .week-links { border-top: none; margin-top: 2px }

@@ -12,9 +12,9 @@
   padding: 4px 0;
   position: relative;
 }
-.day:enabled:hover, .day:focus-visible { color: var(--green); background: var(--wash) }
-.day.today { color: var(--green); font-weight: 750 }
-.day.today::before { content: ''; position: absolute; top: 1.5rem; width: 16px; border-top: 1.5px solid var(--green) }
+.day:enabled:hover, .day:focus-visible { color: var(--accent); background: var(--wash) }
+.day.today { color: var(--accent); font-weight: 750 }
+.day.today::before { content: ''; position: absolute; top: 1.5rem; width: 16px; border-top: 1.5px solid var(--accent) }
 .day.worked { color: var(--ink) }
 .bouquet { position: relative; width: min(94%, 46px); aspect-ratio: 1 }
 .bouquet.size-0::after {
@@ -24,12 +24,12 @@
   border: 1px solid var(--line);
   border-radius: 50%;
 }
-.today .size-0::after { background: var(--wash); border-color: var(--green) }
+.today .size-0::after { background: var(--wash); border-color: var(--accent) }
 .today .size-0::before {
   content: '';
   position: absolute;
   z-index: 1;
-  background: var(--green);
+  background: var(--accent);
   width: 5px;
   aspect-ratio: 1;
   border-radius: 50%;
@@ -109,7 +109,7 @@
 .track small { display: block; line-height: 1.35 }
 .rail, .rail span { display: block; height: 5px; border-radius: 4px }
 .rail { margin: 8px 0; background: var(--track) }
-.rail span { background: var(--sage) }
+.rail span { background: var(--fill) }
 .flower-heading { display: flex; align-items: center; gap: 16px; padding: 16px 0; border-bottom: 1px solid var(--line); margin-bottom: 10px }
 .flower-heading img { width: 86px }
 .flower-heading h3, .flower-heading p { margin: 0 }
@@ -169,7 +169,7 @@
 .ranks .earned { padding-block: 2px; min-height: 46px; font-size: .93rem }
 .ranks .earned span { flex-shrink: 0 }
 .ranks .earned .link { font-size: .83rem; font-weight: 500; gap: 4px }
-.future-ranks summary { cursor: pointer; padding-block: 12px; color: var(--green) }
+.future-ranks summary { cursor: pointer; padding-block: 12px; color: var(--accent) }
 .week-note span { display: inline-block }
 .note-preview {
   display: block;

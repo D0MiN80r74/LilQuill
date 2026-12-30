@@ -1,11 +1,11 @@
-import {gardenPage, journalCover} from './garden.js?v=14';
-import {art, landscape} from './landscape.js?v=14';
-import {thisWeek, nextStepButton, writingStats, paceNote} from './planning.js?v=14';
-import {monthView} from './activity.js?v=14';
-import {STAGES, TIMED_TYPES, TYPES, activeLogs, weekReport, current, dayKey, monthCalendar, progress, sessionDay, totals} from './model.js?v=14';
+import {gardenPage, journalCover} from './garden.js?v=15';
+import {art, landscape} from './landscape.js?v=15';
+import {thisWeek, nextStepButton, writingStats, paceNote} from './planning.js?v=15';
+import {monthView} from './activity.js?v=15';
+import {STAGES, TIMED_TYPES, TYPES, activeLogs, weekReport, current, dayKey, monthCalendar, progress, sessionDay, totals} from './model.js?v=15';
 import {icon, divider} from './icons.js?v=4';
-import {thesaurus, bindThesaurus} from './thesaurus.js?v=10';
-import {escape, num, words, minutes, percent} from './format.js';
+import {thesaurus, bindThesaurus} from './thesaurus.js?v=15';
+import {escape, num, words, minutes, percent} from './format.js?v=15';
 
 export const action = (key, label, symbol, size = 18) =>
   `<button class="icon" type="button" data-action="${key}" title="${label}" aria-label="${label}">${icon(symbol, size)}</button>`;
@@ -112,8 +112,9 @@ function timeSummary(time) {
   if (!tracked.length) return '';
   return `<button class="time-summary" data-action="goal" title="View time logged">
     ${tracked.map(({type, logged, target}) =>
-      `<span>${icon(type.toLowerCase(), 15)}${type} <strong>${minutes(logged)}${target ? ' / ' + minutes(target) : ''}</strong>
-        ${target && logged >= target ? icon('check', 15) + '<span class="sr">Goal met</span>' : ''}</span>`
+      `<span><span>${icon(type.toLowerCase(), 15)}${type}</span>
+        <strong>${minutes(logged)}${target ? ' / ' + minutes(target) : ''}
+        ${target && logged >= target ? icon('check', 15) + '<span class="sr">Goal met</span>' : ''}</strong></span>`
     ).join('')}
   </button>`;
 }
@@ -128,8 +129,9 @@ export function projectProgress(s) {
     ${wordBar(data.Writing, s.goal)}
     <p class="word-caption">${num(data.Writing)} of ${words(s.goal)} · ${remaining > 0 ? num(remaining) + ' to go' : 'Goal met'}</p>
     ${paceNote(current(s),data.Writing)}
-    ${writingStats(data)}
     <div class="row goal-section"><h3>Time logged</h3><strong>${minutes(data.minutes + data.writingMinutes)}</strong></div>
+    <p class="time-hint">Time counts towards its own goals. Only words move the bar above.</p>
+    ${writingStats(data)}
     <dl class="breakdown">${time.map(({type, logged, target}) => {
       const sessions = logs.filter(l => l.type === type).length;
       const duration = minutes(logged) + (target ? ' of ' + minutes(target) : '');
@@ -169,8 +171,11 @@ function home(s, {stage, print}) {
     <div class="manuscript">
       <button class="eyebrow" data-action="projects">${icon('book', 17)}Current manuscript ${icon('down', 14)}</button>
       <div class="title"><h1>${escape(s.title)}</h1>${action('edit', 'Edit manuscript', 'edit', 19)}</div>
-      <div class="row count"><span><strong>${num(data.Writing)}</strong> <span class="slash">/</span> ${words(s.goal)}</span>
-        <button class="percent" data-action="goal" aria-label="${escape(percent(wordPercent))} of word goal. View progress" title="View manuscript progress">${escape(percent(wordPercent))} ${icon('info', 16)}</button></div>
+      <button class="row count" data-action="goal" title="View manuscript progress">
+        <span><strong>${num(data.Writing)}</strong> of ${words(s.goal)}</span>
+        <span class="goal-label"><span class="percent">${escape(percent(wordPercent))}</span>Word goal ${icon('info', 15)}</span>
+        <span class="sr">View manuscript progress</span>
+      </button>
       <div class="meter">${wordBar(data.Writing, s.goal)}</div>
       ${timeSummary(time)}
       ${paceNote(current(s),data.Writing)}

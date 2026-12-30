@@ -1,9 +1,10 @@
 import {icon} from './icons.js?v=4';
-import {escape} from './format.js';
+import {escape} from './format.js?v=15';
 import {guide} from './word-guide.js?v=8';
 import {lookup, normalize, parts} from './lexicon.js?v=10';
 
 let lastSearch;
+let reading = {};
 let recent = [];
 const trail = [];
 
@@ -27,10 +28,12 @@ function choice(word, saved, gloss = '') {
   </li>`;
 }
 
-function shelf(saved) {
+function shelf(saved, filter = '') {
   return `<section class="shelf">
     <h2 tabindex="-1">Saved words</h2>${saved.length ?
-      `<ul>${saved.map(w => choice(w, saved)).join('')}</ul>` :
+      `${saved.length >= 6 || filter ? `<input type="search" aria-label="Filter saved words" placeholder="Filter saved words"
+        autocomplete="off" value="${escape(filter)}"><p class="filter-status" role="status"></p>` : ''}
+      <ul>${saved.map(w => choice(w, saved)).join('')}</ul>` :
       `<img src="./assets/notebook.webp" alt=""><p>Use the bookmark beside a word to keep it here for later.</p>`}
     ${recent.length ? `<h3>Recent searches</h3><div class="suggestions">${recent.map(jump).join('')}</div>` : ''}
     <small>English · <a href="./assets/words/LICENSE.txt" target="_blank" rel="noopener">WordNet 3.1</a> · <a href="./assets/wiktionary/LICENSE.txt" target="_blank" rel="noopener">Wiktionary</a></small>
@@ -46,7 +49,7 @@ function start() {
     <small>${guide[word][1]}</small>${icon('arrow', 17)}</button></li>`).join('')}</ul></div>`;
 }
 
-function results(entry, saved, filter = '', selected = '') {
+function results(entry, saved, {filter = '', selected = '', expanded = false} = {}) {
   if (!entry) return start();
   const {word, term, senses, bases, suggestions, hints} = entry;
   const back = trail.length ? `<button type="button" class="link" data-return>${icon('arrow', 16)}Back to “${escape(trail.at(-1).entry.word)}”</button>` : '';
@@ -95,7 +98,7 @@ function results(entry, saved, filter = '', selected = '') {
       ${meanings.map((s,i) => `<option value="${i}" ${String(i) === selected ? 'selected' : ''}>${parts[s.pos]} · ${escape(s.meaning)}</option>`).join('')}
     </select>` : ''}
     ${active.slice(0, preview).map(sense).join('')}
-    ${active.length > preview ? `<details><summary>More groups for “${escape(term)}” (${active.length - preview})</summary>
+    ${active.length > preview ? `<details ${expanded ? 'open' : ''}><summary>More groups for “${escape(term)}” (${active.length - preview})</summary>
       ${active.slice(preview).map(sense).join('')}</details>` : ''}`;
 }
 
@@ -113,7 +116,7 @@ export function thesaurus(s) {
     </div>
     <div class="dictionary"><section class="matches" aria-label="Word results">
       <div class="sr" role="status"></div>
-      <div class="entries">${results(lastSearch, saved)}</div>
+      <div class="entries">${results(lastSearch, saved, reading)}</div>
     </section>
     <aside>${shelf(saved)}</aside></div>
   </div>`;
@@ -126,6 +129,26 @@ export function bindThesaurus(main, saved, save, notify) {
   const status = root.querySelector('[role=status]');
   const aside = root.querySelector('aside');
   const shortcut = root.querySelector('.jump-shelf');
+  function filterShelf() {
+    const field = aside.querySelector('input');
+    if (!field) return;
+    const query = normalize(field.value);
+    let count = 0;
+    for (const row of aside.querySelectorAll('li')) {
+      row.hidden = !normalize(row.querySelector('[data-lookup]').dataset.lookup).includes(query);
+      if (!row.hidden) count++;
+    }
+    aside.querySelector('.filter-status').textContent = !query ? '' :
+      count ? `${count} of ${saved.length} saved` : 'No saved words match.';
+  }
+  function refreshShelf() {
+    aside.innerHTML = shelf(saved, aside.querySelector('input')?.value);
+    filterShelf();
+  }
+  aside.oninput = filterShelf;
+  entries.addEventListener('toggle', event => {
+    if (entries.contains(event.target) && root.isConnected) reading.expanded = event.target.open;
+  }, true);
   shortcut.onclick = () => {
     aside.querySelector('h2').focus();
     aside.scrollIntoView({block: 'start'});
@@ -139,9 +162,7 @@ export function bindThesaurus(main, saved, save, notify) {
     const id = ++request;
     if (lastSearch && from && entries.contains(from)) {
       trail.push({
-        entry:lastSearch, filter:entries.querySelector('.part')?.value,
-        selected:entries.querySelector('.meaning')?.value,
-        expanded:!!entries.querySelector('details[open]'), scroll:window.scrollY,
+        entry:lastSearch, reading, scroll:window.scrollY,
         index:[...entries.querySelectorAll('[data-lookup]')].indexOf(from)
       });
       if (trail.length > 10) trail.shift();
@@ -150,6 +171,7 @@ export function bindThesaurus(main, saved, save, notify) {
     const query = normalize(value);
     if (!query) {
       lastSearch = null;
+      reading = {};
       entries.innerHTML = start();
       status.textContent = '';
       return;
@@ -163,9 +185,10 @@ export function bindThesaurus(main, saved, save, notify) {
       const result = await lookup(query);
       if (!root.isConnected || id !== request) return;
       lastSearch = result;
+      reading = {};
       if (submitted && result.term) {
         recent = [query, ...recent.filter(w => w !== query)].slice(0, 5);
-        aside.innerHTML = shelf(saved);
+        refreshShelf();
       }
       entries.innerHTML = results(result, saved);
       status.textContent = result.term ? `Results for ${result.term}` : 'No match. Check the spelling.';
@@ -191,7 +214,8 @@ export function bindThesaurus(main, saved, save, notify) {
     if (event.target.matches('select')) {
       const picking = event.target.matches('.meaning');
       const pos = entries.querySelector('.part')?.value ?? '';
-      entries.innerHTML = results(lastSearch, saved, pos, picking ? event.target.value : '');
+      reading = {filter:pos, selected:picking ? event.target.value : ''};
+      entries.innerHTML = results(lastSearch, saved, reading);
       entries.querySelector(picking ? '.meaning' : '.part').focus({preventScroll: true});
       status.textContent = entries.querySelector('.sense h3')?.textContent || '';
     }
@@ -204,11 +228,11 @@ export function bindThesaurus(main, saved, save, notify) {
     if (button.hasAttribute('data-return')) {
       clearTimeout(timer);
       request++;
-      const {entry, filter, selected, expanded, scroll, index} = trail.pop();
+      const {entry, reading:previous, scroll, index} = trail.pop();
       lastSearch = entry;
+      reading = previous;
       input.value = entry.word;
-      entries.innerHTML = results(entry, saved, filter, selected);
-      if (expanded) entries.querySelector('details').open = true;
+      entries.innerHTML = results(entry, saved, reading);
       entries.querySelectorAll('[data-lookup]')[index]?.focus({preventScroll:true});
       window.scrollTo(0, scroll);
       status.textContent = `Back to ${entry.word}`;
@@ -238,8 +262,9 @@ export function bindThesaurus(main, saved, save, notify) {
         if (item.dataset.save === word) item.outerHTML = bookmark(word, saved);
       }
       shortcut.hidden = !saved.length;
-      aside.innerHTML = shelf(saved);
-      const target = fromAside ? aside.querySelector('[data-save]') : entries.querySelectorAll('[data-save]')[index];
+      refreshShelf();
+      const target = fromAside ? aside.querySelector('li:not([hidden]) [data-save]') ?? aside.querySelector('input')
+        : entries.querySelectorAll('[data-save]')[index];
       (target || input).focus({preventScroll: true});
       notify(remove ? `Removed “${word}”` : `Saved “${word}”`);
     }

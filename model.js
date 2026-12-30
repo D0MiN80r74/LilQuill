@@ -1,4 +1,4 @@
-import {adjustKit, discoveries, gardenPrint, itemFor, nextAlternate, validKit, validPrint} from './cultivation.js?v=14';
+import {adjustKit, discoveries, gardenPrint, itemFor, nextAlternate, validKit, validPrint} from './cultivation.js?v=15';
 
 // The lq2 record is extended in place. Preserve unrecognised fields and purchase
 // arrays so moving to the journal never spends (or refunds) historical leaves.
@@ -358,7 +358,8 @@ function validBook(b) {
 }
 
 function validStep(step) {
-  return step && TYPES.includes(step.type) && nonempty(step.text) && step.text.length <= 180;
+  return step && TYPES.includes(step.type) && nonempty(step.text) && step.text.length <= 180
+    && optional(step.plannedDay, validDay);
 }
 
 function validPlans(plans) {

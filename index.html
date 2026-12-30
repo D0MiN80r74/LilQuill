@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-palette="sage">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -7,17 +7,24 @@
   <title>LilQuill · Writing journal</title>
   <link rel="icon" href="./assets/quill.svg">
   <link rel="preload" href="./assets/fonts/newsreader-latin-standard-normal.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="./journal.css?v=10">
-  <link rel="stylesheet" href="./activity.css?v=7">
-  <link rel="stylesheet" href="./garden.css?v=14">
-  <link rel="stylesheet" href="./planning.css?v=11">
-  <script type="module" src="./app.js?v=14"></script>
+  <link rel="stylesheet" href="./appearance.css?v=15">
+  <link rel="stylesheet" href="./journal.css?v=15">
+  <link rel="stylesheet" href="./activity.css?v=15">
+  <link rel="stylesheet" href="./garden.css?v=15">
+  <link rel="stylesheet" href="./planning.css?v=15">
+  <script type="module" src="./app.js?v=15"></script>
 </head>
 <body>
   <a class="skip" href="#content">Skip to content</a>
   <header>
     <div class="masthead">
-      <a class="brand" href="#home"><img src="./assets/quill.svg" alt="">LilQuill</a>
+      <a class="brand" href="#home">
+        <svg viewBox="0 0 44 50" aria-hidden="true" fill="var(--accent)">
+          <path d="M7.3 35Q6.9 26 12.5 18.6L13.3 23Q13.6 18 15.4 15.6C21 9 31 3.5 42 1.5Q37 8.6 35.5 15L29 19.3 35 17Q32.6 22.2 30 24L23.2 26.5 28.7 26C24 31.7 17 34.4 10.7 35.5Z"/>
+          <path d="M2.5 48C6 35 19 19 36 6.3 22 19 10 34 4.3 48Z"/>
+          <path d="M8.5 36C12.2 29 24 15 36 6.3Q19 21 10 36" fill="var(--paper)"/>
+        </svg>LilQuill
+      </a>
       <nav aria-label="Main"></nav>
       <div class="utilities"></div>
     </div>

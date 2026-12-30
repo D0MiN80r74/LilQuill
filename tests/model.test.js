@@ -522,3 +522,24 @@ test('goals alternate species, preserving earlier receipts and the exact garden 
   assert.equal(garden(restored).print.flowers[0],'daisy');
   assert.deepEqual(endpaper(restored,0),frozen);
 });
+
+test('word goal labels stay concise and never announce a goal early', async () => {
+  const {percent} = await import('../format.js');
+  assert.equal(percent(0),'0%');
+  assert.equal(percent(.002),'<0.1%');
+  assert.equal(percent(100 * 4400 / 60000),'7.3%');
+  assert.equal(percent(99.999),'>99.9%');
+  assert.equal(percent(100),'100%');
+  assert.equal(percent(121),'121%');
+});
+
+test('optional return dates are local calendar days and survive finishing a book', () => {
+  const s = readJournal(raw);
+  const nextStep = {text:'Check the map', type:'Research', plannedDay:'2028-02-29'};
+  s.projects[0].nextStep = nextStep;
+  assert.deepEqual(readJournal(JSON.stringify(s)).projects[0].nextStep,nextStep);
+  finish(s,{title:'A journey'});
+  assert.deepEqual(readJournal(JSON.stringify(s)).books.at(-1).nextStep,nextStep);
+  nextStep.plannedDay = '2027-02-29';
+  assert.throws(()=>readJournal(JSON.stringify(s)));
+});

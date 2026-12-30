@@ -133,11 +133,11 @@ async function run(width, height) {
   assert.equal(await page.locator('progress').getAttribute('value'), '1000');
   assert.equal(await text('.count strong'), '1,000');
   assert.equal(await page.locator('.worked').count(), 2);
-  await page.locator('.week .link').click();
+  await press('Plan this week');
   await page.selectOption('[name=weekly]', '4');
   await press('Save changes');
   await log(page, 'Writing', 3400);
-  assert.equal(await text('.week .link'), '3 of 4 days');
+  assert.equal(await text('.week-count'), '3 of 4 days');
   await page.reload();
   await shot('progress');
   await nav('Garden');
@@ -210,6 +210,7 @@ async function run(width, height) {
   await press('Settings');
   await shot('settings');
   const downloaded = page.waitForEvent('download');
+  await page.locator('.data-tools summary').click();
   await press('Export backup');
   const file = await readFile(await (await downloaded).path());
   assert.deepEqual(JSON.parse(file), await read(page));
@@ -483,6 +484,10 @@ async function writersTools(width, height) {
   assert.equal(await page.locator('.entries [data-copy=exhausted]').count(),0);
   assert.ok(await picker.evaluate(el => el === document.activeElement));
   await capture(page,'meaning');
+  await navigate(page,'Home');
+  await navigate(page,'Thesaurus');
+  assert.equal(await picker.locator('option:checked').innerText(),'Adjective · Repeated too often');
+  assert.equal(await page.locator('.sense').count(),1);
   await page.locator('.entries [data-lookup=overused]').first().click();
   await page.locator('[data-return]').click();
   assert.equal(await picker.locator('option:checked').innerText(),'Adjective · Repeated too often');
@@ -571,6 +576,20 @@ async function writersTools(width, height) {
   assert.match(await text('.shelf'), /hushed/);
   await page.locator('.shelf [data-save=hushed]').click();
   assert.deepEqual((await read(page)).savedWords, []);
+  const savedWords = ['hushed','still','wistful','overused','worn out','café','whispered'];
+  await seed(page, JSON.stringify({...await read(page), savedWords}));
+  const filter = page.getByRole('searchbox',{name:'Filter saved words'});
+  await filter.fill('CAFE');
+  assert.equal(await page.locator('.shelf li:visible').count(),1);
+  assert.equal(await text('.shelf li:visible .word'),'café');
+  await filter.fill('no matches');
+  assert.match(await text('.filter-status'),/No saved words/);
+  await filter.fill('w');
+  await capture(page,'saved-filter');
+  await page.locator('.shelf [data-save=whispered]').click();
+  assert.equal(await filter.inputValue(),'w');
+  assert.equal(await page.locator('.shelf li:visible').count(),2);
+  assert.deepEqual((await read(page)).savedWords,savedWords.slice(0,-1));
   await page.close();
   console.log('Passed separate time goals, thesaurus search and bookmarks', width);
 }
@@ -793,9 +812,11 @@ async function planning(width,height) {
   await press('Save changes');
   await press('Set next step');
   await fill('step','Trim the dialogue on the pier.');
+  await fill('stepDay','2026-05-15');
   await page.selectOption('[name=stepType]','Editing');
   await shot('next-step');
   await press('Save next step');
+  assert.equal(await page.locator('.step-note time').getAttribute('datetime'),'2026-05-15');
   await page.reload();
   assert.match(await text('.week'), /2 of 4 days/);
   assert.equal(await text('.percent'),'34%');
@@ -807,6 +828,7 @@ async function planning(width,height) {
   await page.check('[name=done]');
   await page.locator('.session-step summary').click();
   await fill('step','Draft the letter in the last scene.');
+  await fill('stepDay','2026-05-17');
   await page.selectOption('[name=stepType]','Writing');
   await shot('step-log');
   await press('Save session');
@@ -816,8 +838,10 @@ async function planning(width,height) {
   assert.match(await text('#notice'),/Step finished/);
   await press('Dismiss celebration');
   assert.match(await text('.step-note'),/Draft the letter/);
+  assert.equal(await page.locator('.step-note time').getAttribute('datetime'),'2026-05-17');
+  assert.equal((await read(page)).logs.at(-1).completedStep.plannedDay,'2026-05-15');
   assert.equal(await text('.percent'),'34%');
-  assert.equal(await text('.week .link'),'3 of 4 days');
+  assert.equal(await text('.week-count'),'3 of 4 days');
   assert.equal(await page.getByRole('progressbar',{name:'Weekly editing goal'}).getAttribute('value'),'45');
   await press('Weekly review');
   assert.match(await text('.week-review'),/Trim the dialogue/);
@@ -887,10 +911,10 @@ async function planning(width,height) {
   await clock('2026-05-18T08:00:00Z');
   await navigate(page,'Home');
   assert.match(await text('.week'),/Walk by the sea/);
-  assert.equal(await text('.week .link'),'Open week');
+  assert.equal(await text('.week-count'),'Open week');
   await log(page,'Research',30,'2026-05-14');
   assert.match(await text('#notice'), /Weekly research goal reached/);
-  assert.equal(await text('.week .link'),'Open week');
+  assert.equal(await text('.week-count'),'Open week');
   await press('Weekly review');
   await press('Previous week');
   assert.match(await text('.week-review'), /4 of 4 days/);
@@ -918,7 +942,7 @@ async function planning(width,height) {
   assert.equal(reclassified.n,11);
   assert.equal(reclassified.type,'Planning');
   assert.equal(reclassified.writingMinutes,undefined);
-  assert.equal(await text('.week .link'),'1 day');
+  assert.equal(await text('.week-count'),'1 day');
   await page.reload();
   await press('Edit manuscript');
   await fill('draftBy','2026-05-11');
@@ -1011,6 +1035,81 @@ async function narrowLayouts() {
   await page.close();
   console.log('Passed narrow layouts, long titles and over-goal counts');
 }
+
+async function appearance(width,height) {
+  const page = await open(width,height);
+  const press = name => click(page,name);
+  const pick = colour => page.locator('.colours label').filter({hasText:colour}).click();
+  const appearance = () => page.locator('html').evaluate(el => [
+    el.dataset.palette,el.dataset.theme,document.querySelector('meta[name="theme-color"]').content
+  ]);
+  const title = 'The Orchard Path';
+  const original = {title, goal:50000, night:true, version:3,activeId:'original',
+    projects:[{id:'original',title,goal:50000,nextStep:{text:'Revisit the first letter.',type:'Editing',plannedDay:'2026-05-17'}}],
+    gardenKit:{owned:['autumn','lily'],choices:{palette:'autumn',seed:'lily'}},
+    logs:[['Writing',17000],['Editing',2040],['Planning',45],['Research',60]].map(([type,n],i)=>
+      ({type,n,date:'2026-05-'+(11+i),reward:Math.floor(n/(type==='Writing'?20:2)),projectId:'original'}))};
+  await seed(page,JSON.stringify(original));
+  assert.deepEqual(await appearance(),['sage','evening','#202923']);
+  await press('Settings');
+  await pick('Blue');
+  await page.uncheck('[name=night]');
+  assert.deepEqual(await appearance(),['blue','paper','#edf4fa']);
+  await capture(page,'colour-settings');
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('html[data-palette=sage][data-theme=evening]');
+  assert.deepEqual(await read(page),original);
+  await press('Settings');
+  await pick('Honey');
+  await press('Close');
+  await page.waitForSelector('html[data-palette=sage]');
+  assert.deepEqual(await read(page),original);
+  const papers = new Set();
+  const colours = ['Sage','Sand','White','Honey','Lilac','Blue'];
+  for (const name of colours) {
+    await press('Settings');
+    await pick(name);
+    const evening = width < 600;
+    await page.locator('[name=night]').setChecked(evening);
+    await press('Save changes');
+    await page.reload();
+    const [palette,theme,paper] = await appearance();
+    assert.equal(palette,name.toLowerCase());
+    assert.equal(theme,evening ? 'evening' : 'paper');
+    papers.add(paper);
+    assert.equal(await page.locator('.percent').innerText(),'34%');
+    assert.match(await page.locator('.count').innerText(),/Word goal/);
+    assert.deepEqual((await read(page)).logs,original.logs);
+    assert.deepEqual((await read(page)).gardenKit,original.gardenKit);
+    assert.deepEqual((await read(page)).projects,original.projects);
+    await capture(page,'paper-'+palette);
+  }
+  assert.equal(papers.size,colours.length);
+  for (const section of ['Journal','Garden','Library','Thesaurus']) {
+    await navigate(page,section);
+    assert.equal((await appearance())[0],'blue');
+    await capture(page,'blue-'+section.toLowerCase());
+  }
+  await press('Settings');
+  await pick('Sand');
+  await capture(page,'sand-settings');
+  await page.locator('.data-tools summary').click();
+  const pending = page.waitForEvent('download');
+  await press('Export backup');
+  const buffer = await readFile(await (await pending).path());
+  assert.equal(JSON.parse(buffer).palette,'blue');
+  await press('Save changes');
+  await press('Settings');
+  await page.locator('.data-tools summary').click();
+  await page.setInputFiles('#import',{name:'palette.json',mimeType:'application/json',buffer});
+  await press('Replace journal');
+  await page.reload();
+  assert.equal((await appearance())[0],'blue');
+  assert.deepEqual(await read(page),JSON.parse(buffer));
+  await page.close();
+  console.log('Passed colour previews, all six palettes, navigation and restore',width);
+}
+
 
 async function gardenVariety(width,height) {
   const page = await open(width,height);
@@ -1298,6 +1397,8 @@ async function livingGarden(width, height) {
 
 try {
   await planning(390, 844);
+  await appearance(390, 844);
+  await appearance(1280, 900);
   await goalGarden(390, 844);
   await goalGarden(1280, 900);
   await gardenVariety(390, 844);

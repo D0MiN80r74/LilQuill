@@ -1,0 +1,111 @@
+/* The sheet and the samples in Settings share the same inks. */
+:root {
+  color-scheme: light;
+  --time: #a76838;
+  --error: #983f2c;
+}
+:root[data-theme=evening] {
+  color-scheme: dark;
+  --time: #e7b17f;
+  --error: #ffad9c;
+}
+[data-palette] {
+  --button: var(--accent);
+  --on-button: var(--input);
+}
+[data-palette=sage] {
+  --paper: #faf8f1; --input: #fffdf7; --ink: #282f29; --muted: #606557;
+  --accent: #3d5945; --fill: #6d805e; --wash: #ebede2;
+  --line: #d7d6c8; --stroke: #828676; --track: #e4e4d7;
+}
+[data-palette=sand] {
+  --paper: #f4ebdb; --input: #fff9ee; --ink: #392d26; --muted: #69594d;
+  --accent: #794728; --fill: #a36540; --wash: #ebddc9;
+  --line: #d9c8b1; --stroke: #8e7862; --track: #e4d4bf;
+}
+[data-palette=white] {
+  --paper: #fff; --input: #fff; --ink: #232529; --muted: #595d64;
+  --accent: #373c44; --fill: #626973; --wash: #f0f1f3;
+  --line: #dcdee1; --stroke: #868a90; --track: #e4e6e9;
+}
+[data-palette=blue] {
+  --paper: #edf4fa; --input: #fafdff; --ink: #1f3042; --muted: #4d6275;
+  --accent: #285480; --fill: #4e78a4; --wash: #deeaf5;
+  --line: #c4d5e2; --stroke: #6c8298; --track: #d3e1ef;
+}
+[data-palette=honey] {
+  --paper: #fff6d9; --input: #fffcef; --ink: #3b321f; --muted: #685b39;
+  --accent: #785204; --fill: #a7730d; --wash: #f7e9bb;
+  --line: #dfd0a0; --stroke: #8e7c4e; --track: #efdfad;
+}
+[data-palette=lilac] {
+  --paper: #f6f0fa; --input: #fefbff; --ink: #342a3e; --muted: #67596f;
+  --accent: #684988; --fill: #8767a3; --wash: #ebe0f2;
+  --line: #d9cbe4; --stroke: #8c779b; --track: #e7d9ee;
+}
+[data-palette=sage]:is([data-theme=evening], [data-theme=evening] *) {
+  --paper: #202923; --input: #253129; --ink: #f3efe1; --muted: #c1c3b6;
+  --accent: #c5d6b2; --fill: #afc098; --wash: #344337;
+  --line: #48554a; --stroke: #9ba48f; --track: #424e42;
+}
+[data-palette=sand]:is([data-theme=evening], [data-theme=evening] *) {
+  --paper: #29221e; --input: #352a23; --ink: #faecd7; --muted: #cdbcac;
+  --accent: #edc091; --fill: #dba776; --wash: #443529;
+  --line: #5a483a; --stroke: #ac9381; --track: #594536;
+}
+[data-palette=white]:is([data-theme=evening], [data-theme=evening] *) {
+  --paper: #202124; --input: #292a2e; --ink: #fafafa; --muted: #c5c6ca;
+  --accent: #e1e3e8; --fill: #c4c7cf; --wash: #343539;
+  --line: #494a50; --stroke: #999ca6; --track: #474950;
+}
+[data-palette=blue]:is([data-theme=evening], [data-theme=evening] *) {
+  --paper: #192534; --input: #202f42; --ink: #eff5ff; --muted: #bacbdf;
+  --accent: #a8cff7; --fill: #91b8e2; --wash: #2a3e55;
+  --line: #3e5369; --stroke: #90a7bf; --track: #374f68;
+}
+[data-palette=honey]:is([data-theme=evening], [data-theme=evening] *) {
+  --paper: #292518; --input: #332e1e; --ink: #fff5d9; --muted: #d4c7a5;
+  --accent: #f5d47c; --fill: #dfb957; --wash: #433b22;
+  --line: #574c2f; --stroke: #ad9d70; --track: #56492c;
+}
+[data-palette=lilac]:is([data-theme=evening], [data-theme=evening] *) {
+  --paper: #272132; --input: #30283d; --ink: #f6edfc; --muted: #c9bdd7;
+  --accent: #d9b9f6; --fill: #c2a1e2; --wash: #403450;
+  --line: #584968; --stroke: #ad96c2; --track: #524462;
+}
+input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1 }
+.preferences { margin: 12px 0 0 }
+.preferences legend { margin-bottom: 10px }
+.colours {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0,1fr));
+  gap: 9px;
+  margin-bottom: 9px;
+}
+.colours label { position: relative }
+.colours .sample {
+  width: 100%; min-height: 46px;
+  display: flex; align-items: center; justify-content: center; gap: 7px;
+  background: var(--paper); color: var(--ink);
+  border-radius: 5px; border: 1px solid var(--stroke);
+  font-size: .91rem;
+}
+.sample i {
+  width: 18px; height: 18px; border-radius: 50%;
+  background: var(--accent); color: var(--paper); display: grid; place-items: center;
+}
+.colours input:not(:checked) + .sample svg { visibility: hidden }
+.colours input:checked + .sample { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent) }
+.preferences .option, .weekly-default { justify-content: space-between; font-weight: 500 }
+.weekly-default { display: flex; gap: 12px; align-items: center; margin: 4px 0 0 }
+.weekly-default select { width: auto; margin: 0 }
+.preferences + label { margin-top: 10px }
+.data-tools { margin-top: 14px; border-top: 1px solid var(--line) }
+.data-tools summary { cursor: pointer; padding-top: 14px; color: var(--accent); min-height: 44px; font-weight: 550 }
+.data-tools p { margin: 5px 0; font-size: .88rem }
+@media (max-width: 380px) {
+  .colours { grid-template-columns: repeat(2, minmax(0,1fr)) }
+}
+@media (forced-colors: active) {
+  .colours input:checked + .sample { outline: 2px solid Highlight }
+}
