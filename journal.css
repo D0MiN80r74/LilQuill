@@ -66,8 +66,8 @@ h1, h2, h3 { font-family: var(--serif); font-weight: 460; line-height: 1.12; tex
 h1 { font-size: clamp(3rem, 5vw, 4rem); letter-spacing: -.04em }
 h2 { font-size: 1.95rem; letter-spacing: -.03em }
 h3 { font-size: 1.4rem; letter-spacing: -.015em }
-.row, .page-title, .current, .utilities, .actions { display: flex; align-items: center; gap: 12px }
-.row, .page-title, .current { justify-content: space-between }
+.row, .page-title, .utilities, .actions { display: flex; align-items: center; gap: 12px }
+.row, .page-title { justify-content: space-between }
 .row h2 { padding-top: .2em }
 .primary, .secondary {
   padding: 12px 24px;
@@ -200,12 +200,6 @@ progress::-moz-progress-bar { background: var(--fill) }
   filter: saturate(.86);
   transition: transform .6s ease;
 }
-.plate.bloom > img {
-  top: 6%;
-  height: 85%;
-  transform: translateX(-50%) rotate(-7deg);
-  filter: saturate(.72);
-}
 .figure {
   position: absolute;
   bottom: 9%;
@@ -220,7 +214,8 @@ progress::-moz-progress-bar { background: var(--fill) }
 .divider svg { width: 53px }
 .spread { margin-top: 38px; align-items: stretch }
 .spread > section { padding-left: 10%; min-width: 0 }
-.spread > section:first-child { padding-left: 6px; padding-right: 10%; border-right: 1px solid var(--line) }
+.spread > section:only-child { grid-column: 1 / -1; width: min(100%, 460px); margin-inline: auto; padding: 0 }
+.spread > section:first-child:not(:only-child) { padding-left: 6px; padding-right: 10%; border-right: 1px solid var(--line) }
 .week-note { font-size: .91rem; text-wrap: balance }
 .empty { display: flex; align-items: center; gap: 6%; margin-top: 16px }
 .empty img { width: 32%; max-width: 147px; filter: saturate(.76) }
@@ -229,7 +224,7 @@ progress::-moz-progress-bar { background: var(--fill) }
 .empty > div { max-width: 223px }
 .sessions { margin-top: 10px }
 .sessions li + li, .projects button + button { border-top: 1px solid var(--line) }
-.sessions button, .projects button, .specimen {
+.sessions button, .projects button {
   width: 100%;
   min-height: 72px;
   text-align: left;
@@ -245,8 +240,8 @@ progress::-moz-progress-bar { background: var(--fill) }
 .sessions .editing { background: #e7e9eb; color: #535e74 }
 [data-theme=evening] .sessions .planning { background: #453a2f; color: #ebc593 }
 [data-theme=evening] .sessions .editing { background: #343b48; color: #cad5ea }
-.session-name, .specimen span, .projects span { flex: 1; min-width: 0; font-weight: 550 }
-.sessions small, .specimen small, .projects small { display: block; margin-top: 1px }
+.session-name, .projects span { flex: 1; min-width: 0; font-weight: 550 }
+.sessions small, .projects small { display: block; margin-top: 1px }
 .sessions button > svg { color: var(--muted) }
 .amount { font-size: .94rem }
 
@@ -254,33 +249,27 @@ progress::-moz-progress-bar { background: var(--fill) }
 .page-title { padding: 58px 0 34px; border-bottom: 1px solid var(--line) }
 .page-title h1 { padding-top: .12em }
 .current, .record { padding: 28px 0 33px; border-bottom: 1px solid var(--line) }
-.current > div:first-child { min-width: 0 }
+.journal-progress { justify-content: flex-start; flex-wrap: wrap; gap: 2px 14px; padding-block: 5px }
+.journal-progress span:first-child { color: var(--ink); font-weight: 450 }
+.journal-progress span + span { display: inline-flex; align-items: center; gap: 6px }
 .current h2 { margin-top: 7px }
-.current p { margin-top: 8px }
-.current p span { display: inline-block; margin-left: 8px; padding-left: 12px; border-left: 1px solid var(--line) }
 .actions { gap: 26px; flex-shrink: 0 }
 .record select { width: auto; margin: 0; font-size: .94rem; padding: 8px 30px 8px 10px }
 .stats { display: flex; gap: 26px; margin-top: 24px; flex-wrap: wrap }
 .stats div { flex: 1 }
 .stats dt { font-size: .88rem; color: var(--muted) }
 .stats dd { font: 450 1.75rem/1.3 var(--serif); margin-top: 7px }
-.history, .growth { padding: 36px 0 }
-.history .empty { justify-content: center; padding: 20px 0 }
-.growth p, .garden p { margin: 10px 0 }
+.history { padding: 36px 0 }
+#more-sessions { display: flex; margin: 16px auto 0 }
 .plates, .books { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(16px, 3vw, 50px) }
 .plates button, .books button { flex-direction: column; justify-content: flex-start; min-width: 0 }
 .plates img { height: 170px; width: 100%; object-fit: contain; margin: 20px 0; transition: transform .3s }
-.plates button:disabled img, .specimen:disabled img { filter: grayscale(1); opacity: .38 }
+.plates button:disabled img { filter: grayscale(1); opacity: .38 }
 .plates span { font: 475 1.38rem var(--serif) }
 .plates small { display: flex; align-items: center; gap: 5px }
-.specimen { padding: 15px 0 }
-.specimen img { width: 62px; height: 70px; object-fit: contain; margin-right: 12px }
-.specimen span { font: 475 1.35rem var(--serif) }
-.specimen small { margin-top: 7px; font-family: 'DM Sans', sans-serif }
 .ranks li { display: flex; align-items: center; gap: 10px; padding: 8px 0; color: var(--muted) }
 .ranks .earned { color: var(--accent); font-weight: 600 }
 .ranks span { margin-left: auto; font-size: .92rem }
-.footnote { padding-top: 30px; border-top: 1px solid var(--line); margin-top: 45px; text-align: center }
 .collected { height: 290px; object-fit: contain; margin: 20px auto }
 .collected + p { text-align: center }
 .shelf-empty { text-align: center; padding: 54px 0 }
@@ -354,7 +343,7 @@ dialog .primary { width: 100%; margin-top: 22px }
 .goal-section h3 { margin: 0; padding-top: .14em }
 .goal-section strong { font-weight: 600 }
 .word-caption { margin-top: 9px }
-.time-hint, dialog .writing-pace { font-size: .89rem }
+dialog .writing-pace { font-size: .89rem }
 .breakdown > div {
   display: grid;
   grid-template-columns: auto 1fr;
@@ -473,7 +462,7 @@ fieldset input:focus-visible + span { outline: 2px solid var(--accent); outline-
   .figure { bottom: 6%; right: 5% }
   .manuscript { width: 100%; padding-left: 0 }
   .spread > section { padding-left: 7% }
-  .spread > section:first-child { padding-right: 7%; padding-left: 0 }
+  .spread > section:first-child:not(:only-child) { padding-right: 7%; padding-left: 0 }
   .spread h2 { font-size: 1.68rem }
   .empty { gap: 4% }
   .empty img { width: 30% }
@@ -492,7 +481,6 @@ fieldset input:focus-visible + span { outline: 2px solid var(--accent); outline-
   .week-note, .spread .link { font-size: .84rem }
   .books { grid-template-columns: repeat(3, minmax(0, 1fr)) }
   .actions { gap: 14px }
-  .current { flex-wrap: wrap }
 }
 @media (max-width: 690px) {
   :root { --width: min(88%, 500px) }
@@ -525,7 +513,7 @@ fieldset input:focus-visible + span { outline: 2px solid var(--accent); outline-
   .divider svg { width: 42px }
   .spread { grid-template-columns: minmax(0, 1fr); margin-top: 14px }
   .spread > section { padding: 20px 0 0 }
-  .spread > section:first-child { border: 0; padding: 0 0 22px; border-bottom: 1px solid var(--line) }
+  .spread > section:first-child:not(:only-child) { border: 0; padding: 0 0 22px; border-bottom: 1px solid var(--line) }
   .spread h2, h2 { font-size: 1.65rem }
   .spread .link { font-size: .88rem }
   .empty { justify-content: center; gap: 7% }
@@ -533,13 +521,11 @@ fieldset input:focus-visible + span { outline: 2px solid var(--accent); outline-
   .page-title { padding: 32px 0 22px }
   .page-title h1 { font-size: 2.55rem }
   .page-title .primary, .page-title .secondary { font-size: .91rem; padding: 10px 14px; min-height: 44px }
-  .current, .history, .growth, .record { padding: 18px 0 25px }
-  .current p span { display: block; margin-left: 0; padding-left: 0; border: 0 }
+  .current, .history, .record { padding: 18px 0 25px }
   .actions { width: 100%; justify-content: space-between; gap: 10px }
   .actions .secondary { font-size: .9rem; padding: 10px 12px }
   .stats { gap: 16px 9px }
   .stats div { min-width: 30%; flex-grow: 0 }
-  .record .stats div:last-child { flex-grow: 1 }
   .stats dd { font-size: 1.35rem }
   .stats dt { font-size: .8rem }
   .record select { font-size: .89rem; padding: 8px }

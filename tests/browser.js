@@ -38,7 +38,9 @@ async function layout(page) {
 async function capture(page, name, audit = true) {
   await page.evaluate(async () => {
     await document.fonts.ready;
-    await Promise.all([...document.images].map(img => img.decode()));
+    // Collapsed rose studies deliberately have no network request yet.
+    await Promise.all([...document.images].filter(img =>
+      img.loading !== 'lazy' || !img.closest('details:not([open])')).map(img => img.decode()));
     // Playwright fast-forwards finite animations when capturing. Waiting for
     // a visitor to land first can outlast the six-second session receipt.
   });
@@ -64,6 +66,7 @@ const click = (page, name) => button(page, name).click();
 const navigate = async (page, name) => {
   await page.getByRole('navigation').getByRole('link', {name}).click();
   await page.locator('nav [aria-current]').filter({hasText:name}).waitFor();
+  if (name === 'Thesaurus') await page.locator('.lookup').waitFor();
 };
 const read = page => page.evaluate(() => JSON.parse(localStorage.getItem('lq2')));
 const seed = async (page, data) => {
@@ -903,7 +906,7 @@ async function planning(width,height) {
   await press('Clear filters');
   assert.equal(await page.locator('.sessions li:visible').count(),6);
   await page.selectOption('[name=activity]', 'Editing');
-  await page.selectOption('[name=manuscript]', 'original');
+  assert.equal(await page.locator('#filters [name=manuscript]').count(),0);
   assert.match(await text('#filters p'), /2 sessions · 45 min editing/);
   await page.locator('#filters').scrollIntoViewIfNeeded();
   await shot('find-sessions');
@@ -1619,8 +1622,81 @@ async function heirlooms(width, height) {
   console.log('Passed heirloom pairs, three plantings, free swaps and rotation',width);
 }
 
+async function longJournal(width,height) {
+  const page = await open(width,height);
+  const press = name => click(page,name);
+  const requests = [];
+  page.on('request', req => requests.push(req.url()));
+  await page.reload();
+  await page.locator('.plate').waitFor();
+  const loadedWords = () => requests.some(url => /\/(thesaurus|lexicon|writer-words|word-guide|phrases)\.js/.test(url));
+  assert.ok(requests.some(url => url.includes('/app.js')));
+  assert.ok(!loadedWords());
+  assert.equal(await page.locator('.spread .sessions, .spread .empty').count(),0);
+  await navigate(page,'Journal');
+  assert.equal(await page.locator('#period, #find').count(),0);
+  await capture(page,'empty-journal');
+  const original = {
+    version:3, activeId:'a', title:'The Glass Orchard', goal:50000,
+    projects:[{id:'a',title:'The Glass Orchard',goal:50000},{id:'b',title:'Winter',goal:30000}],
+    logs:Array.from({length:1000},(_,i)=>({
+      type:i%2 ? 'Editing' : 'Writing', n:20, reward:1, projectId:i%5 ? 'a' : 'b',
+      date:'2026-05-11', note:i === 5 ? 'Café scene in the rain' : 'Chapter '+i
+    }))
+  };
+  original.logs[0].date = '2026-05-15';
+  await seed(page,JSON.stringify(original));
+  const rows = page.locator('.history .sessions li');
+  assert.equal(await rows.count(),20);
+  assert.match(await rows.first().locator('.note-preview').innerText(),/^Chapter 0$/);
+  assert.match(await rows.nth(1).locator('.note-preview').innerText(),/^Chapter 999$/);
+  assert.equal(await page.locator('[data-period]').count(),1);
+  await page.selectOption('#period','today');
+  assert.equal(await page.locator('[data-period=today] dd').first().innerText(),'20');
+  await press('Show more sessions');
+  assert.equal(await rows.count(),40);
+  assert.equal(await page.locator('.sessions button:focus').getAttribute('data-index'),'980');
+  await press('Find sessions');
+  await page.selectOption('[name=manuscript]','b');
+  assert.match(await page.locator('#filters p').innerText(),/200 sessions/);
+  assert.equal(await rows.count(),20);
+  await page.selectOption('[name=activity]','Editing');
+  await press('Show more sessions');
+  assert.equal(await rows.count(),40);
+  await page.fill('#filters [name=query]','RAIN cafe');
+  assert.equal(await rows.count(),1);
+  assert.equal(await button(page,'Show more sessions').count(),0);
+  await capture(page,'older-session');
+  await rows.first().locator('button').click();
+  assert.equal(await page.locator('dialog .note').innerText(),'Café scene in the rain');
+  await press('Close');
+  await press('Clear filters');
+  assert.equal(await rows.count(),20);
+  assert.match(await page.locator('#filters p').innerText(),/1000 sessions/);
+  await navigate(page,'Home');
+  assert.equal(await page.locator('.sessions li').count(),3);
+  assert.match(await page.locator('.sessions .note-preview').first().innerText(),/^Chapter 0$/);
+  await navigate(page,'Garden');
+  await page.getByRole('link',{name:'Herbarium'}).click();
+  await page.locator('.plant-index').waitFor();
+  const study = page.locator('.plates img[src$="/bloom.webp"]');
+  assert.equal(await study.evaluate(img=>img.naturalWidth),0);
+  await page.locator('.garden-row summary').click();
+  await study.scrollIntoViewIfNeeded();
+  await capture(page,'rose-studies');
+  assert.ok(await study.evaluate(img=>img.naturalWidth > 0));
+  assert.ok(!loadedWords());
+  await navigate(page,'Thesaurus');
+  assert.ok(loadedWords());
+  assert.deepEqual(await read(page),original);
+  await page.close();
+  console.log('Passed deferred resources and full-history search with 1,000 sessions',width);
+}
+
 try {
   await planning(390, 844);
+  await longJournal(390, 844);
+  await longJournal(1280, 900);
   await heirlooms(390, 844);
   await heirlooms(1280, 900);
   await heirlooms(320, 640);

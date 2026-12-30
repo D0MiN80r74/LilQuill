@@ -68,7 +68,6 @@
 .garden-row summary::-webkit-details-marker { display: none }
 .garden-row small { margin-left: auto; font: 500 .88rem/1.3 'DM Sans',sans-serif; letter-spacing: 0 }
 .garden-row[open] > summary svg { transform: rotate(90deg) }
-.garden-actions .activity-collection h2 { display: none }
 .garden-actions .activity-collection p { margin: 0 0 12px }
 .flower-record li { display: flex; align-items: center; gap: 17px; padding: 12px 0; border-top: 1px solid var(--line) }
 .flower-record .botanical { width: 53px; height: 53px; flex: none }
@@ -139,8 +138,6 @@
 .catalog button:hover strong { color: var(--accent) }
 .catalog strong { font: 460 1.42rem/1.15 var(--serif); margin-top: 11px; text-wrap: balance }
 .catalog small { display: flex; gap: 6px; align-items: center; min-height: 29px; font-size: .93rem; margin-top: auto }
-.leaf-note { margin-top: 30px; padding: 22px 0; text-align: center; text-wrap: balance; border-top: 1px solid var(--line) }
-.leaf-note svg { display: inline; vertical-align: text-bottom; margin-right: 4px }
 .item-record { text-align: center }
 .item-record .landscape { width: min(100%,360px,45dvh); margin: auto }
 .comparison { display: flex; width: min(100%, 290px); margin: 12px auto 3px; border-bottom: 1px solid var(--line) }

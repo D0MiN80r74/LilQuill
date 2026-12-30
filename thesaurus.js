@@ -1,4 +1,4 @@
-import {icon} from './icons.js?v=4';
+import {icon} from './icons.js?v=18';
 import {escape} from './format.js?v=15';
 import {guide} from './word-guide.js?v=8';
 import {lookup, normalize, parts} from './lexicon.js?v=10';

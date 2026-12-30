@@ -1,5 +1,5 @@
 import {TYPES, RANKS, TIME_MILESTONES, dayKey, milestoneDates, monthCalendar, totals} from './model.js?v=17';
-import {icon} from './icons.js?v=4';
+import {icon} from './icons.js?v=18';
 import {escape, words, minutes, leaves} from './format.js?v=15';
 
 export const flowers = {Writing:'Wild rose', Editing:'Cornflower', Planning:'Calendula', Research:'Violet'};
@@ -92,8 +92,8 @@ function milestoneHint(type, amount, next, visitors) {
 }
 
 export function activityCollection(all, visitors) {
-  return `<section class="activity-collection"><h2>Activity milestones</h2>
-    <p>Every session leaves a flower in your <a href="#journal">journal</a>. These totals span all manuscripts.</p>
+  return `<div class="activity-collection">
+    <p>Across all manuscripts</p>
     ${TYPES.map((type, index) => {
       const n = all[type];
       const next = marks(type).find(([mark]) => mark > n);
@@ -107,7 +107,7 @@ export function activityCollection(all, visitors) {
         ${icon('right', 16)}
       </button>`;
     }).join('')}
-  </section>`;
+  </div>`;
 }
 
 export function milestoneRecord(s, type) {

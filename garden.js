@@ -2,8 +2,8 @@ import {STAGES, discoverySource, endpaper} from './model.js?v=17';
 import {CATALOG, SPECIES, VISITORS, itemFor, goalFlower, SEED_SLOTS, planted,
   COMPANION_SESSIONS, canRotate, proposedChoices} from './cultivation.js?v=17';
 import {art, landscape} from './landscape.js?v=17';
-import {activityCollection} from './activity.js?v=17';
-import {icon, divider} from './icons.js?v=4';
+import {activityCollection} from './activity.js?v=18';
+import {icon, divider} from './icons.js?v=18';
 import {escape, leaves, minutes, num, words} from './format.js?v=15';
 
 const gardenLink = '<a href="#garden" class="link"><span class="back">' + icon('arrow',17) + '</span> Garden</a>';
@@ -126,7 +126,7 @@ function roseStudies({stage, growth}) {
   return `<details class="garden-row"><summary>Wild rose studies ${icon('right',17)}</summary>
           <p>${upcoming ? num(upcoming.at - growth) + ' growth points to ' + upcoming.name + '. Each word earns one point and each minute of editing, planning or research earns ten.' : 'Your wild rose has reached maturity.'}</p>
           <div class="plates">${STAGES.map((p,i) => `<button data-action="stage" data-index="${i}" ${i > stage ? 'disabled' : ''}>
-            <img alt="" src="${art(p.image)}"><span>${p.name}</span><small>${i > stage ? num(p.at) + ' growth points' : i === stage ? 'Current stage' : 'Collected'}</small>
+            <img loading="lazy" alt="" src="${art(p.image)}"><span>${p.name}</span><small>${i > stage ? num(p.at) + ' growth points' : i === stage ? 'Current stage' : 'Collected'}</small>
           </button>`).join('')}</div>
         </details>`;
 }
@@ -174,7 +174,7 @@ const sessionsLeft = c => c.remaining + (c.remaining === 1 ? ' session' : ' sess
 
 function seedBorder(kit, choices) {
   const ids = planted(choices);
-  if (!ids.length) return '<p class="border-note">Plant up to three flowers together. Switch them for free.</p>';
+  if (!ids.length) return '<p class="border-note">Plant up to three flowers. Swap them for free.</p>';
   return `<div class="seed-border"><p>${ids.length} of ${SEED_SLOTS.length} planted</p>
     <div>${SEED_SLOTS.map(key => {
       const item = itemFor(choices[key]);
@@ -192,7 +192,7 @@ export function cabinet(s, data, requested) {
     <div class="shop-tabs">${Object.entries(categories).map(([id,name]) =>
       `<a href="#garden/cabinet/${id}" ${id===group ? 'aria-current="page"' : ''}>${name}</a>`).join('')}</div>
     ${group === 'cover' ? '' : seedBorder(s.gardenKit, data.print.choices)}
-    ${group === 'heirloom' ? `<p class="border-note">Each heirloom attracts a visitor after ${COMPANION_SESSIONS} new sessions of any kind, even while put away.</p>` : ''}
+    ${group === 'heirloom' ? `<p class="border-note">Visitors arrive after ${COMPANION_SESSIONS} new sessions, even for stored flowers.</p>` : ''}
     <div class="catalog ${group}">${CATALOG.map((item,i) => {
       if ((item.companion ? 'heirloom' : item.group) !== group) return '';
       const owned = s.gardenKit?.owned.includes(item.id);
@@ -204,8 +204,7 @@ export function cabinet(s, data, requested) {
         ${item.companion ? `<span class="pair-name">${friend?.remaining ? sessionsLeft(friend) : item.companion.name}</span>` : ''}
         <small>${used ? icon('check', 16)+(item.group === 'seed' ? 'Planted' : 'In use') : owned ? 'Yours' : icon('leaf', 15)+leaves(item.cost)}</small>
       </button>`;
-    }).join('')}</div>
-    <p class="leaf-note">${icon('leaf', 17)} Earn leaves with each session and 100 per book. Switch freely between items you own.</p>`;
+    }).join('')}</div>`;
 }
 
 // Give each illustration the whole plate. The dialog shows it in context.
@@ -254,7 +253,7 @@ export function itemRecord(s, data, i, replacement) {
   const price = item.cost;
   const label = used ? 'Put away' : owned ? (item.group === 'cover' ? 'Use in journal' : 'Use in garden') : data.balance >= price ? 'Get for ' + leaves(price) : '';
   const cost = owned ? 'Yours to keep.' : label ? `You’ll have ${leaves(data.balance-price)} left.` :
-    `Collect ${num(price-data.balance)} more ${price-data.balance === 1 ? 'leaf' : 'leaves'} to unlock this.`;
+    `Collect ${num(price-data.balance)} more ${price-data.balance === 1 ? 'leaf' : 'leaves'}. Earn leaves with each session and 100 per book.`;
   return {label, used, replace, body:`<div class="item-record">${compare(item,data,used,cost,replace)}</div>`};
 }
 

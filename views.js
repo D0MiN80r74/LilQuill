@@ -1,10 +1,9 @@
-import {gardenPage, journalCover} from './garden.js?v=17';
+import {gardenPage, journalCover} from './garden.js?v=18';
 import {art, landscape} from './landscape.js?v=17';
-import {thisWeek, nextStepButton, writingStats, paceNote} from './planning.js?v=17';
-import {monthView} from './activity.js?v=17';
+import {thisWeek, nextStepButton, writingStats, paceNote} from './planning.js?v=18';
+import {monthView} from './activity.js?v=18';
 import {STAGES, TIMED_TYPES, TYPES, activeLogs, weekReport, current, dayKey, monthCalendar, progress, sessionDay, totals} from './model.js?v=17';
-import {icon, divider} from './icons.js?v=4';
-import {thesaurus, bindThesaurus} from './thesaurus.js?v=15';
+import {icon, divider} from './icons.js?v=18';
 import {escape, num, words, minutes, percent} from './format.js?v=15';
 
 export const action = (key, label, symbol, size = 18) =>
@@ -14,8 +13,13 @@ const dateLabel = day => new Date(day + 'T12:00:00').toLocaleDateString('en-GB',
   day: 'numeric', month: 'short', year: 'numeric'
 });
 
-function sessionSearch(s) {
-  if (!s.logs.length) return '<h2>Session history</h2>';
+const historyPage = 20;
+const emptyJournal = `<div class="empty">
+  <img src="./assets/notebook.webp" alt="">
+  <div><h3>A fresh page awaits.</h3><p>Your sessions will appear here as you log them.</p></div>
+</div>`;
+
+function sessionHistory(s) {
   const options = [...s.projects.map(p => [p.id,p.title]), ...s.books.map(b => [b.projectId,b.title+' · Finished'])];
   return `<div class="row"><h2>Session history</h2>
     <button class="plain" id="find" aria-expanded="false" aria-controls="filters">${icon('research',17)}Find sessions</button>
@@ -23,37 +27,99 @@ function sessionSearch(s) {
     <form id="filters" role="search" aria-label="Session history" hidden>
       <div>
         <input type="search" name="query" aria-label="Search notes, steps and titles" placeholder="Search notes, steps and titles" autocomplete="off">
-        <select name="manuscript" aria-label="Filter by manuscript"><option value="">All manuscripts</option>
-          ${options.map(([id,title]) => `<option value="${escape(id)}">${escape(title)}</option>`).join('')}</select>
+        ${options.length > 1 ? `<select name="manuscript" aria-label="Filter by manuscript"><option value="">All manuscripts</option>
+          ${options.map(([id,title]) => `<option value="${escape(id)}">${escape(title)}</option>`).join('')}</select>` : ''}
         <select name="activity" aria-label="Filter by activity"><option value="">All activities</option>
           ${TYPES.map(type=>`<option>${type}</option>`).join('')}</select>
         <button class="plain" type="button">Clear filters</button>
       </div>
       <p role="status"></p>
-    </form>`;
+    </form>
+    <ul class="sessions"></ul>
+    <button class="link" id="more-sessions" hidden>Show more sessions ${icon('down',16)}</button>`;
 }
 
-export function bindHistory(main,s) {
+// Keep the original log index for opening entries, including backdated
+// sessions. Within a day the last session entered comes first.
+function sessionOrder(logs) {
+  return logs.map((log,index) => ({log, index, key:sessionDay(log) ?? ''}))
+    .sort((a,b) => b.key.localeCompare(a.key) || b.index - a.index);
+}
+
+function projectTitles(s) {
+  return new Map([...s.projects.map(p => [p.id,p.title]), ...s.books.map(b => [b.projectId,b.title])]);
+}
+
+function sessionRows(s, entries, titles, recent = false) {
+  const today = dayKey();
+  return entries.map(({log, index, key}) => {
+    const date = key === today ? 'Today' : key ? dateLabel(key) : log.date;
+    const amount = log.type === 'Writing' ? words(log.n) : minutes(log.n);
+    const same = log.projectId === s.activeId && (recent || titles.size === 1);
+    return `<li><button data-action="session" data-index="${index}">
+      <span class="symbol ${log.type.toLowerCase()}">${icon(log.type.toLowerCase())}</span>
+      <span class="session-name">${log.type}<small>${escape(date)}${same ? '' : ' · ' + escape(titles.get(log.projectId) || 'Archived project')}</small>
+        ${log.completedStep ? `<span class="finished-preview">${icon('check',14)}${escape(log.completedStep.text)}</span>` : ''}
+        ${log.note ? `<span class="note-preview">${escape(log.note)}</span>` : ''}
+      </span>
+      <span class="amount">${amount}</span>${icon('right', 15)}
+    </button></li>`;
+  }).join('');
+}
+
+function recordStats(data) {
+  return stats([
+    ['Words', num(data.Writing)], ['Sessions', num(data.sessions)], ['Editing', minutes(data.Editing)],
+    ['Planning', minutes(data.Planning)], ['Research', minutes(data.Research)], ['Best word count', num(data.best)]
+  ]) + writingStats(data);
+}
+
+export function bindJournal(main, s, all) {
   const form = main.querySelector('#filters');
-  if (!form) return;
+  const period = main.querySelector('#period');
+  period.onchange = () => {
+    const panel = main.querySelector('[data-period]');
+    const data = {
+      all: () => all,
+      week: () => weekReport(s).data,
+      project: () => totals(activeLogs(s)),
+      today: () => weekReport(s).days.find(day => day.key === dayKey()),
+      month: () => totals(monthCalendar(s.logs, dayKey().slice(0,7)).flatMap(day => day.entries))
+    };
+    panel.dataset.period = period.value;
+    panel.innerHTML = recordStats(data[period.value]());
+  };
+
   const toggle = main.querySelector('#find');
-  const rows = main.querySelectorAll('.history .sessions li');
-  const names = new Map([...s.projects.map(p => [p.id,p.title]), ...s.books.map(b => [b.projectId,b.title])]);
+  const list = main.querySelector('.history .sessions');
+  const more = main.querySelector('#more-sessions');
+  const entries = sessionOrder(s.logs);
+  const titles = projectTitles(s);
+  let matches = entries;
+  function showBatch(advance) {
+    const start = list.childElementCount;
+    list.insertAdjacentHTML('beforeend', sessionRows(s, matches.slice(start, start + historyPage), titles));
+    more.hidden = list.childElementCount >= matches.length;
+    if (advance) list.children[start].querySelector('button').focus();
+  }
+  showBatch(false);
+  more.onclick = () => showBatch(true);
+
   const fold = text => text.toLowerCase().normalize('NFD').replace(/\p{M}/gu,'');
-  const entries = [...rows].map(row => {
-    const log = s.logs[row.querySelector('button').dataset.index];
-    return {row, log, text:fold([log.note,log.completedStep?.text,names.get(log.projectId)].join(' '))};
-  });
   const filter = () => {
     const {query, manuscript, activity} = form.elements;
-    const terms = fold(query.value).trim().split(/\s+/);
-    const matches = [];
-    for (const {row,log,text} of entries) {
-      row.hidden = !!((manuscript.value && log.projectId !== manuscript.value)
-        || (activity.value && log.type !== activity.value) || !terms.every(term => text.includes(term)));
-      if (!row.hidden) matches.push(log);
-    }
-    const data = totals(matches);
+    const terms = fold(query.value).trim().split(/\s+/).filter(Boolean);
+    matches = entries.filter(entry => {
+      const {log} = entry;
+      if (manuscript?.value && log.projectId !== manuscript.value) return false;
+      if (activity.value && log.type !== activity.value) return false;
+      if (!terms.length) return true;
+      entry.text ??= fold([log.note, log.completedStep?.text, titles.get(log.projectId)].join(' '));
+      return terms.every(term => entry.text.includes(term));
+    });
+    list.replaceChildren();
+    showBatch(false);
+    const data = totals(matches.map(entry => entry.log));
     const amounts = TYPES.filter(type => data[type]).map(type =>
       type === 'Writing' ? words(data[type]) : minutes(data[type])+' '+type.toLowerCase());
     form.querySelector('[role=status]').textContent = data.sessions
@@ -62,44 +128,14 @@ export function bindHistory(main,s) {
   };
   form.oninput = filter;
   form.onsubmit = event => event.preventDefault();
-  const clear = () => {
-    form.reset();
-    filter();
-  };
-  form.querySelector('button').onclick = clear;
+  form.querySelector('button').onclick = () => { form.reset(); filter(); };
   toggle.onclick = () => {
     form.hidden = !form.hidden;
     toggle.setAttribute('aria-expanded',String(!form.hidden));
-    if (form.hidden) clear();
-    else {
-      filter();
-      form.elements.query.focus();
-    }
+    if (form.hidden) form.reset();
+    filter();
+    if (!form.hidden) form.elements.query.focus();
   };
-}
-
-function sessionList(s, limit) {
-  const projects = new Map(s.projects.map(p => [p.id, p.title]));
-  for (const b of s.books) projects.set(b.projectId, b.title);
-  const logs = s.logs.map((l, i) => ({...l, index: i})).reverse()
-    .sort((a, b) => (sessionDay(b) ?? '').localeCompare(sessionDay(a) ?? ''));
-  if (!logs.length) return `<div class="empty">
-    <img src="./assets/notebook.webp" alt="">
-    <div><h3>A fresh page awaits.</h3><p>Your sessions will appear here as you log them.</p></div>
-  </div>`;
-  return `<ul class="sessions">${logs.slice(0, limit).map(log => {
-    const key = sessionDay(log);
-    const date = key === dayKey() ? 'Today' : key ? dateLabel(key) : log.date;
-    const amount = log.type === 'Writing' ? words(log.n) : minutes(log.n);
-    return `<li><button data-action="session" data-index="${log.index}">
-      <span class="symbol ${log.type.toLowerCase()}">${icon(log.type.toLowerCase())}</span>
-      <span class="session-name">${log.type}<small>${escape(date)}${limit && log.projectId === s.activeId ? '' : ' · ' + escape(projects.get(log.projectId) || 'Archived project')}</small>
-        ${log.completedStep ? `<span class="finished-preview">${icon('check',14)}${escape(log.completedStep.text)}</span>` : ''}
-        ${log.note ? `<span class="note-preview">${escape(log.note)}</span>` : ''}
-      </span>
-      <span class="amount">${amount}</span>${icon('right', 15)}
-    </button></li>`;
-  }).join('')}</ul>`;
 }
 
 function wordBar(count, goal) {
@@ -132,7 +168,6 @@ export function projectProgress(s) {
     <p class="word-caption">${num(data.Writing)} of ${words(s.goal)} · ${remaining > 0 ? num(remaining) + ' to go' : 'Goal met'}</p>
     ${paceNote(current(s),data.Writing)}
     <div class="row goal-section"><h3>Time logged</h3><strong>${minutes(data.minutes + data.writingMinutes)}</strong></div>
-    <p class="time-hint">Time counts towards its own goals. Only words move the bar above.</p>
     ${writingStats(data)}
     <dl class="breakdown">${time.map(({type, logged, target}) => {
       const sessions = logs.filter(l => l.type === type).length;
@@ -152,7 +187,7 @@ export function projectProgress(s) {
 export function timeGoalFields(goals = {}, expanded = false) {
   return `<details class="time-settings" ${expanded ? 'open' : ''}>
     <summary>Time goals <small>(optional)</small></summary>
-    <p>Set a target for each activity on this manuscript. Leave both boxes blank to track time without a target.</p>
+    <p>Leave an activity blank to track time without a target.</p>
     <div class="time-inputs">
       <span></span><small>Hours</small><small>Minutes</small>
       ${TIMED_TYPES.map(type => {
@@ -192,10 +227,10 @@ function home(s, {stage, print}) {
   ${divider}
   <div class="spread">
     ${thisWeek(s)}
-    <section>
-      <div class="row"><h2>Recent sessions</h2><a class="link" href="#journal">View all ${icon('arrow', 17)}</a></div>
-      ${sessionList(s, 3)}
-    </section>
+    ${s.logs.length ? `<section>
+      <div class="row"><h2>Recent sessions</h2>${s.logs.length > 3 ? `<a class="link" href="#journal">View all ${icon('arrow', 17)}</a>` : ''}</div>
+      <ul class="sessions">${sessionRows(s, sessionOrder(s.logs).slice(0,3), projectTitles(s), true)}</ul>
+    </section>` : ''}
   </div>`;
 }
 
@@ -210,39 +245,32 @@ function journal(s, {all}, monthKey = dayKey().slice(0,7)) {
   const goal = progress(current(s), project);
   const writingDays = new Set(logs.filter(l => l.type === 'Writing').map(l => sessionDay(l) ?? l.date));
   const pace = writingDays.size ? Math.round(project.Writing / writingDays.size) : 0;
-  const today = dayKey();
-  const thisMonth = monthCalendar(s.logs, today.slice(0, 7));
-  const month = totals(thisMonth.flatMap(day => day.entries));
-  const week = weekReport(s).data;
-  const daily = thisMonth.find(day => day.key === today);
   return `<div class="page-title"><div class="journal-title">
     ${s.gardenKit?.choices.cover ? `<button data-action="cover" aria-label="View journal cover">${journalCover(s.gardenKit.choices.cover)}</button>` : ''}
     <h1>Journal</h1></div>${logButton}</div>
     <div class="timeline">
       <section class="month" aria-label="Activity calendar">
-        ${monthView(s, monthKey, monthKey === today.slice(0, 7) ? thisMonth : undefined)}
+        ${monthView(s, monthKey)}
       </section>
       <div class="journal-aside">
         <section class="current">
           <div><button class="eyebrow" data-action="projects">Current manuscript ${icon('down', 14)}</button>
             <h2>${escape(s.title)}</h2>
-            <button class="link" data-action="goal">${escape(percent(goal.wordPercent))} of word goal ${icon('info', 16)}</button>
-            <p>${num(project.Writing)} / ${words(s.goal)}${pace ? ' <span>' + words(pace) + ' per writing day</span>' : ''}</p></div>
+            <button class="link journal-progress" data-action="goal"><span>${num(project.Writing)} / ${words(s.goal)}</span>
+              <span>${escape(percent(goal.wordPercent))} of word goal ${icon('info', 16)}</span></button>
+            ${pace ? `<p>${words(pace)} per writing day</p>` : ''}</div>
           <div class="actions"><button class="plain" data-action="edit">Edit manuscript</button>
-            <button class="secondary" data-action="finish">Finish manuscript</button></div>
+            ${logs.length || current(s).timer ? '<button class="secondary" data-action="finish">Finish manuscript</button>' : ''}</div>
         </section>
-        <section class="record">
+        ${all.sessions ? `<section class="record">
           <div class="row"><h2>Writing record</h2><select id="period" aria-label="Statistics period">
             <option value="all">All time</option><option value="month">This month</option><option value="week">This week</option><option value="today">Today</option><option value="project">This project</option></select></div>
-          ${Object.entries({all, month, week, today: daily, project}).map(([period, data]) => `<div data-period="${period}" ${period === 'all' ? '' : 'hidden'}>${stats([
-            ['Words', num(data.Writing)], ['Sessions', num(data.sessions)], ['Editing', minutes(data.Editing)],
-            ['Planning', minutes(data.Planning)], ['Research', minutes(data.Research)], ['Best word count', num(data.best)]
-          ])}${writingStats(data)}</div>`).join('')}
+          <div data-period="all">${recordStats(all)}</div>
           <button class="link review-record" data-action="reviewWeek">Weekly review ${icon('arrow',16)}</button>
-        </section>
+        </section>` : emptyJournal}
       </div>
     </div>
-    <section class="history">${sessionSearch(s)}${sessionList(s)}</section>`;
+    ${all.sessions ? `<section class="history">${sessionHistory(s)}</section>` : ''}`;
 }
 
 export const covers = {'#394e40': 'Forest', '#874a3d': 'Russet', '#3e5069': 'Indigo', '#704454': 'Plum', '#816330': 'Ochre'};
@@ -263,6 +291,6 @@ function library(s) {
         <button class="link" data-action="projects">My manuscripts ${icon('arrow', 17)}</button></div>`}`;
 }
 
-export {bindThesaurus};
-export const views = {home, journal, garden: gardenPage, library, thesaurus};
+export const views = {home, journal, garden: gardenPage, library,
+  thesaurus: () => '<div><h1>Thesaurus</h1><p role="status">Loading…</p></div>'};
 export {stats, dateLabel};

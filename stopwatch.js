@@ -1,7 +1,7 @@
 import {elapsed} from './model.js?v=17';
 import {escape} from './format.js?v=15';
-import {stamp} from './activity.js?v=17';
-import {icon} from './icons.js?v=4';
+import {stamp} from './activity.js?v=18';
+import {icon} from './icons.js?v=18';
 
 export function clockText(timer) {
   const seconds = Math.floor(elapsed(timer) / 1000);

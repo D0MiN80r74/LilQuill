@@ -3,16 +3,16 @@ import {
   weekReport, weekStart, weekMilestones, collectGoals,
   monthCalendar, pauseTimer, progress, readJournal, rewardFor, selectGardenItem, selectProject, sessionDay, timeMilestone, totals, validDay
 } from './model.js?v=17';
-import {views, bindThesaurus, bindHistory, action, covers, cover, dateLabel, stats, projectProgress, timeGoalFields} from './views.js?v=17';
-import {dayOptions, planFields, reflectionFields, reviewPanel, stepFields} from './planning.js?v=17';
+import {views, bindJournal, action, covers, cover, dateLabel, stats, projectProgress, timeGoalFields} from './views.js?v=18';
+import {dayOptions, planFields, reflectionFields, reviewPanel, stepFields} from './planning.js?v=18';
 import {escape, num, leaves, minutes, words, percent} from './format.js?v=15';
-import {icon} from './icons.js?v=4';
-import {dailyRecord, flowers, milestoneRecord, monthView, stamp as flowerStamp} from './activity.js?v=17';
-import {displayTimer, timerView} from './stopwatch.js?v=17';
-import {bindSession, sessionAmount, sessionFields} from './session.js?v=17';
+import {icon} from './icons.js?v=18';
+import {dailyRecord, flowers, milestoneRecord, monthView, stamp as flowerStamp} from './activity.js?v=18';
+import {displayTimer, timerView} from './stopwatch.js?v=18';
+import {bindSession, sessionAmount, sessionFields} from './session.js?v=18';
 import {art} from './landscape.js?v=17';
 import {CATALOG, goalFlower, rotateSeeds} from './cultivation.js?v=17';
-import {herbarium, cabinet, visitorsPage, visitorRecord, flowerRecord, itemRecord, bookGarden, journalCover} from './garden.js?v=17';
+import {herbarium, cabinet, visitorsPage, visitorRecord, flowerRecord, itemRecord, bookGarden, journalCover} from './garden.js?v=18';
 
 const $ = selector => document.querySelector(selector);
 const main = $('main');
@@ -37,6 +37,21 @@ const backupControls = `<p>Progress is stored only in this browser. Keep a copy 
   <button type="button" class="link" data-action="import">${icon('upload',17)}Restore backup</button>
   <input type="file" accept=".json,application/json" id="import" hidden></div>`;
 
+// Keep the dictionaries and phrasebook off the writing path. An earlier
+// navigation may finish loading after the reader has already gone elsewhere.
+async function openThesaurus(container) {
+  let tools;
+  try {
+    tools = await import('./thesaurus.js?v=18');
+  } catch {
+    container.innerHTML = '<h1>Thesaurus</h1><p role="alert">Couldn’t load the thesaurus. Check your connection and reload.</p>';
+    return;
+  }
+  if (!container.isConnected) return;
+  container.innerHTML = tools.thesaurus(state);
+  tools.bindThesaurus(container, state.savedWords ?? [], savedWords => save({...state, savedWords}), notify);
+}
+
 function render() {
   if (!state) return;
   const [key, section, which] = location.hash.slice(1).split('/');
@@ -52,9 +67,8 @@ function render() {
   const subview = page === 'garden' && Object.hasOwn(sections, section) && sections[section];
   main.innerHTML = subview ? subview(state, growth, which) : views[page](state, growth, selectedMonth);
   displayTimer(current(state));
-  if (page === 'journal') bindHistory(main, state);
-  if (page === 'thesaurus') bindThesaurus(main, state.savedWords ?? [], savedWords =>
-    save({...state, savedWords}), notify);
+  if (page === 'journal' && state.logs.length) bindJournal(main, state, growth.all);
+  if (page === 'thesaurus') openThesaurus(main.firstElementChild);
   document.title = (main.querySelector('h1')?.textContent || page) + ' · LilQuill';
 }
 
@@ -116,6 +130,11 @@ function commit(next, message, restore = false) {
   if (message) notify(message);
   return true;
 }
+
+dialog.addEventListener('close', () => {
+  // A save can open the next dialog before the old close event fires.
+  if (!dialog.open) dialog.replaceChildren();
+});
 
 function modal(title, body, onSubmit, submit = 'Save changes') {
   if (dialog.querySelector('.preferences')) applyAppearance(state);
@@ -608,9 +627,6 @@ document.addEventListener('change', ({target}) => {
     const next = structuredClone(state);
     next.gardenKit.rotate = target.checked;
     if (!save(next)) target.checked = !target.checked;
-  }
-  if (target.id === 'period') {
-    for (const panel of document.querySelectorAll('[data-period]')) panel.hidden = panel.dataset.period !== target.value;
   }
   if (target.id === 'import') {
     restore(target.files[0]);

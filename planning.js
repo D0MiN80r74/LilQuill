@@ -1,7 +1,7 @@
 import {TYPES, current, draftPace, weekReport, weekStart} from './model.js?v=17';
-import {dayButton, stamp} from './activity.js?v=17';
+import {dayButton, stamp} from './activity.js?v=18';
 import {escape, num, words, minutes} from './format.js?v=15';
-import {icon} from './icons.js?v=4';
+import {icon} from './icons.js?v=18';
 
 const measure = (type, value) => type === 'Writing' ? words(value) : minutes(value);
 const pluralDays = n => n === 1 ? '1 day' : n + ' days';
@@ -77,7 +77,7 @@ export function planFields(report, canCopy) {
     </label>
     <div class="row plan-heading"><h3>Weekly goals</h3>
       ${canCopy ? actionLink('copyGoals','Use this week’s goals',start) : ''}</div>
-    <p class="plan-hint">Pick any that feel useful. Blank goals stay open.</p>
+    <p class="plan-hint">Leave any goal blank to keep it open.</p>
     <div class="plan-fields">
       <label>Active days<select name="weekly">${dayOptions(targetDays)}</select></label>
       ${TYPES.map(type => `<label>${stamp(type)} ${type}
@@ -86,7 +86,7 @@ export function planFields(report, canCopy) {
           ${type === 'Writing' ? 'words' : 'min'}</span>
       </label>`).join('')}
     </div>
-    <p class="plan-hint">Each active day counts once. These goals apply only to the dates above. Leave them open for a quieter week.</p>
+    <p class="plan-hint">Each active day counts once, across all manuscripts.</p>
     <div class="sr" role="status"></div>`;
 }
 
