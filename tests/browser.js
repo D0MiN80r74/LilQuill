@@ -824,6 +824,10 @@ async function planning(width,height) {
   await press('Log session');
   assert.equal(await page.locator('.types :checked').inputValue(),'Editing');
   await fill('amount',20);
+  assert.equal(await text('#session-preview'),'45 min of 45 min this week');
+  await fill('date','2026-05-08');
+  assert.equal(await text('#session-preview'),'45 min on this draft');
+  await fill('date','2026-05-15');
   await fill('note','The silence works better here.');
   await page.check('[name=done]');
   await page.locator('.session-step summary').click();
@@ -1047,7 +1051,7 @@ async function sessionEntry(width, height) {
   const original = {
     version:3, title:'The Salt Garden', goal:50000, activeId:'first',
     palette:width === 320 ? 'sand' : 'blue', night:width === 390,
-    projects:[{id:'first',title:'The Salt Garden',goal:50000,timeGoals:{Editing:2400}},
+    projects:[{id:'first',title:'The Salt Garden',goal:50000,timeGoals:{Editing:2400,Planning:90,Research:120}},
       {id:'second',title:'Autumn',goal:80000}],
     weeklyPlans:{'2026-05-11':{targets:{Research:60}}},
     logs:[{type:'Writing',n:17000,reward:850,date:'2026-05-03',projectId:'first'},
@@ -1067,9 +1071,12 @@ async function sessionEntry(width, height) {
   await shot('edit-preview');
   await choose('Research');
   await amount.fill('20');
-  assert.equal(await preview(),'35 min of 1h this week');
+  assert.equal(await preview(),'35 min of 2h · 29.2%');
+  await choose('Planning');
+  await amount.fill('20');
+  assert.equal(await preview(),'20 min of 1h 30m · 22.2%');
   await page.fill('[name=date]', '2026-05-06');
-  assert.equal(await preview(),'35 min on this draft');
+  assert.equal(await preview(),'20 min of 1h 30m · 22.2%');
   await page.fill('[name=date]', '2026-05-15');
   await choose('Editing');
   assert.equal(await amount.inputValue(),'30');
@@ -1101,7 +1108,11 @@ async function sessionEntry(width, height) {
   assert.deepEqual(after.logs.slice(0,4),original.logs);
   await page.reload();
   assert.equal(await page.locator('.percent').innerText(),'35%');
-  assert.equal(await page.locator('.time-line i').evaluate(el => el.style.width),'85%');
+  const bars = page.locator('.time-line i');
+  assert.equal(await bars.first().evaluate(el => el.style.width),'85%');
+  const tops = await bars.evaluateAll(items => items.map(item => item.getBoundingClientRect().top));
+  assert.equal(tops.length,3);
+  assert.equal(new Set(tops).size,1);
   await shot('draft-progress');
   await press('Log session');
   assert.equal(await method.inputValue(),'total');

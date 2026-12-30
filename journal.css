@@ -143,6 +143,7 @@ main { margin: auto; width: var(--width); padding-bottom: 60px }
 .meter { margin: 0 0 25px }
 .meter:has(+ .time-summary) { margin-bottom: 8px }
 .time-summary {
+  align-items: stretch;
   display: flex;
   justify-content: flex-start;
   flex-wrap: wrap;
@@ -153,12 +154,18 @@ main { margin: auto; width: var(--width); padding-bottom: 60px }
   font-size: .88rem;
   color: var(--muted);
 }
-.time-summary > span { flex: 1 1 25%; min-width: 0; text-align: left }
-.time-summary:has(.time-line) { align-items: flex-start }
+.time-summary > span {
+  flex: 1 1 25%; min-width: 0; text-align: left;
+  display: flex; flex-direction: column; container-type: inline-size;
+}
 .time-summary .time-line { height: 4px; background: var(--track); border-radius: 2px; margin: 6px 0 0; max-width: 115px }
 .time-line i { height: 100%; background: var(--time); border-radius: inherit }
 .time-summary > span > span { display: flex; align-items: center; gap: 5px }
-.time-summary strong { display: block; margin-top: 3px; font-weight: 550; color: var(--ink); font-variant-numeric: tabular-nums }
+.time-summary strong { flex: 1; margin-top: 3px; font-weight: 550; color: var(--ink); font-variant-numeric: tabular-nums }
+.time-target { display: inline-block; font-weight: 450; color: var(--muted) }
+@container (max-width: 6.7rem) {
+  .time-target { display: block }
+}
 .time-summary strong svg { display: inline; vertical-align: middle }
 .time-summary svg { color: var(--accent) }
 .time-summary:hover strong { text-decoration: underline; text-underline-offset: 4px }

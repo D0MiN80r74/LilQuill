@@ -51,7 +51,7 @@ export function thisWeek(s) {
   const {days, plan, targets, data, start} = report;
   const summary = TYPES.filter(type => !targets[type] && data[type]).map(type =>
     type === 'Writing' ? words(data[type]) : minutes(data[type])+' '+type.toLowerCase());
-  const caption = summary.length ? summary.map(item => `<span>${item}</span>`).join(' · ') :
+  const caption = summary.length ? summary.map(item => `<span>${item}</span>`).join(', ') :
     Object.keys(targets).length || plan.focus ? '' : 'Writing, editing, planning and research all count.';
   return `<section class="week">
     <div class="row"><h2>This week</h2>

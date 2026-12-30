@@ -113,7 +113,7 @@ function timeSummary(time) {
   return `<button class="time-summary" data-action="goal" title="View time logged">
     ${tracked.map(({type, logged, target}) =>
       `<span><span>${icon(type.toLowerCase(), 15)}${type}</span>
-        <strong>${minutes(logged)}${target ? ' / ' + minutes(target) : ''}
+        <strong>${minutes(logged)}${target ? ` <span class="time-target">of ${minutes(target)}</span>` : ''}
         ${target && logged >= target ? icon('check', 15) + '<span class="sr">Goal met</span>' : ''}</strong>
         ${target ? `<span class="time-line" aria-hidden="true"><i style="width:${Math.min(100,100*logged/target)}%"></i></span>` : ''}
       </span>`

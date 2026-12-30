@@ -136,8 +136,13 @@ export function bindSession(form, state, project, data, timer) {
   }
   form.querySelector(timer ? 'select[name=type]' : '.types').onchange = changeUnit;
   wordMode.onchange = changeUnit;
+  const nextStep = form.querySelector('.session-step details');
   if (done) done.onchange = () => {
-    form.querySelector('.session-step details').hidden = !done.checked;
+    nextStep.hidden = !done.checked;
+    if (done.checked) nextStep.scrollIntoView({block:'nearest'});
+  };
+  nextStep.ontoggle = () => {
+    if (nextStep.open && form.isConnected) nextStep.scrollIntoView({block:'nearest'});
   };
   form.oninput = refresh;
   amount.onpaste = event => {
