@@ -168,7 +168,7 @@
 .ranks .earned span { flex-shrink: 0 }
 .ranks .earned .link { font-size: .83rem; font-weight: 500; gap: 4px }
 .future-ranks summary { cursor: pointer; padding-block: 12px; color: var(--accent) }
-.week-note span { display: inline-block }
+.week-note span { white-space: nowrap }
 .note-preview {
   display: block;
   overflow: hidden;

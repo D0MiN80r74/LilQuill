@@ -1636,6 +1636,20 @@ async function longJournal(width,height) {
   await navigate(page,'Journal');
   assert.equal(await page.locator('#period, #find').count(),0);
   await capture(page,'empty-journal');
+  await navigate(page,'Home');
+  await seed(page,JSON.stringify({title:'Four activities',goal:50000,
+    logs:['Writing','Editing','Planning','Research'].map((type,i) => ({type,n:[70,16,5,5][i],date:'2026-05-15'}))}));
+  await page.locator('.week-note span').first().waitFor();
+  await page.evaluate(() => document.fonts.ready);
+  const separated = await page.locator('.week-note span').evaluateAll(items =>
+    items.slice(0,-1).some(item => {
+      const comma = document.createRange();
+      comma.setStart(item.nextSibling,0);
+      comma.setEnd(item.nextSibling,1);
+      return comma.getBoundingClientRect().top >= item.getBoundingClientRect().bottom;
+    }));
+  assert.equal(separated,false,'Weekly summary punctuation should stay with the activity');
+  await navigate(page,'Journal');
   const original = {
     version:3, activeId:'a', title:'The Glass Orchard', goal:50000,
     projects:[{id:'a',title:'The Glass Orchard',goal:50000},{id:'b',title:'Winter',goal:30000}],
