@@ -1707,8 +1707,87 @@ async function longJournal(width,height) {
   console.log('Passed deferred resources and full-history search with 1,000 sessions',width);
 }
 
+async function seasons(width, height) {
+  const page = await open(width, height);
+  const load = count => seed(page, JSON.stringify({
+    title:'The Glass Orchard', goal:50000, night:width < 600,
+    logs:Array.from({length:count}, (_, i) => ({
+      type:i === 0 ? 'Writing' : ['Editing','Planning','Research'][i%3],
+      n:i === 0 ? 17500 : 20, date:'2026-05-10'
+    }))
+  }));
+  const controls = () => page.locator('main button, main a, main input, main summary').count();
+  await load(6);
+  await navigate(page,'Garden');
+  const count = await controls();
+  await navigate(page,'Home');
+  assert.ok(await page.locator('.plate .sweetshoot').isVisible());
+  await log(page,'Editing',10,'2026-05-01');
+  const guest = page.locator('.plate .fresh .whitepeacock');
+  assert.ok(await guest.isVisible());
+  assert.equal(await guest.evaluate(el=>getComputedStyle(el).animationName),width<600 ? 'none' : 'ink');
+  if (width < 600) assert.equal(await page.evaluate(()=>document.getAnimations().length),0);
+  assert.equal(await page.locator('.plate .snail').count(),0);
+  assert.equal(await page.locator('.percent').innerText(),'35%');
+  await capture(page,'spring-home');
+  await navigate(page,'Garden');
+  assert.equal(await controls(),count);
+  assert.equal(await page.locator('.fresh').count(),0);
+  assert.match(await page.locator('.next-visitor').innerText(),/White peacock/);
+  await capture(page,'spring-garden');
+  await page.locator('.next-visitor').click();
+  assert.match(await page.locator('.source-line').innerText(),/1 May 2026/);
+  await click(page,'View journal entry');
+  assert.equal(await page.locator('dialog h2').innerText(),'Editing');
+  await click(page,'Close');
+  await page.reload();
+  assert.ok(await page.locator('.living-garden .whitepeacock').isVisible());
+  assert.equal(await page.locator('.fresh').count(),0);
+  await navigate(page,'Home');
+  await log(page,'Planning',5);
+  assert.equal(await page.locator('.plate .guest').count(),0);
+  assert.ok(await page.locator('.plate .snail').isVisible());
+  await navigate(page,'Garden');
+  await page.locator('a[href="#garden/visitors"]').click();
+  await page.locator('.visitor-grid').first().waitFor();
+  assert.match(await page.locator('main').innerText(),/white peacock/i);
+  await navigate(page,'Home');
+  for (const [before,type,season,plant] of [
+    [12,'Planning','Summer','coreopsis'], [21,'Editing','Summer','silverfox'],
+    [24,'Research','Autumn','rowan'], [36,'Writing','Winter','wintergreen'],
+    [46,'Research','Winter','goldenstag'], [48,'Planning','Spring','appleblossom']
+  ]) {
+    await load(before);
+    await log(page,type,10);
+    const plate = page.locator('.plate .landscape');
+    assert.match(await plate.getAttribute('aria-label'),new RegExp(season));
+    assert.ok(await plate.locator('.'+plant).isVisible());
+    assert.ok(await plate.locator(before < 24 ? '.sweetbud' : '.sweetpea').isVisible());
+    assert.equal(await page.locator('progress').getAttribute('value'),type==='Writing'?'17510':'17500');
+    await navigate(page,'Garden');
+    assert.equal(await controls(),count);
+    await capture(page,'garden-'+plant,plant==='goldenstag');
+    if (before === 46) {
+      await navigate(page,'Journal');
+      await click(page,'Finish manuscript');
+      await click(page,'Add to library');
+      await page.waitForURL('**/#library');
+      await click(page,'View garden endpapers');
+      assert.ok(await page.locator('.endpaper .goldenstag').isVisible());
+      assert.ok(await page.locator('.endpaper .wintergreen').isVisible());
+      await capture(page,'winter-endpaper');
+      await click(page,'Close');
+    }
+    await navigate(page,'Home');
+  }
+  await page.close();
+  console.log('Passed seasons, visitor memories, word progress, motion and endpapers',width);
+}
+
 try {
   await planning(390, 844);
+  await seasons(390, 844);
+  await seasons(1280, 900);
   await longJournal(390, 844);
   await longJournal(1280, 900);
   await heirlooms(390, 844);

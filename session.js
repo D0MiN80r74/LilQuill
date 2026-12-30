@@ -1,9 +1,9 @@
-import {TYPES, dayKey, validDay, weekReport, weekStart} from './model.js?v=17';
+import {TYPES, dayKey, validDay, weekReport, weekStart} from './model.js?v=20';
 import {escape, minutes, num, percent, words} from './format.js?v=15';
-import {stamp} from './activity.js?v=18';
+import {stamp} from './activity.js?v=20';
 import {icon} from './icons.js?v=18';
-import {sessionStep} from './planning.js?v=18';
-import {clockText} from './stopwatch.js?v=18';
+import {sessionStep} from './planning.js?v=20';
+import {clockText} from './stopwatch.js?v=20';
 
 // Both the preview and the saved entry use the increase for this manuscript.
 // No total or speculative reward is written into session history.

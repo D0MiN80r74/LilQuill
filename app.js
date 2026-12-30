@@ -2,23 +2,24 @@ import {
   KEY, TYPES, TIMED_TYPES, STAGES, activeLogs, current, dayKey, finish, garden, newProject, persist,
   weekReport, weekStart, weekMilestones, collectGoals,
   monthCalendar, pauseTimer, progress, readJournal, rewardFor, selectGardenItem, selectProject, sessionDay, timeMilestone, totals, validDay
-} from './model.js?v=17';
-import {views, bindJournal, action, covers, cover, dateLabel, stats, projectProgress, timeGoalFields} from './views.js?v=18';
-import {dayOptions, planFields, reflectionFields, reviewPanel, stepFields} from './planning.js?v=18';
+} from './model.js?v=20';
+import {views, bindJournal, action, covers, cover, dateLabel, stats, projectProgress, timeGoalFields} from './views.js?v=20';
+import {dayOptions, planFields, reflectionFields, reviewPanel, stepFields} from './planning.js?v=20';
 import {escape, num, leaves, minutes, words, percent} from './format.js?v=15';
 import {icon} from './icons.js?v=18';
-import {dailyRecord, flowers, milestoneRecord, monthView, stamp as flowerStamp} from './activity.js?v=18';
-import {displayTimer, timerView} from './stopwatch.js?v=18';
-import {bindSession, sessionAmount, sessionFields} from './session.js?v=18';
-import {art} from './landscape.js?v=17';
-import {CATALOG, goalFlower, rotateSeeds} from './cultivation.js?v=17';
-import {herbarium, cabinet, visitorsPage, visitorRecord, flowerRecord, itemRecord, bookGarden, journalCover} from './garden.js?v=18';
+import {dailyRecord, flowers, milestoneRecord, monthView, stamp as flowerStamp} from './activity.js?v=20';
+import {displayTimer, timerView} from './stopwatch.js?v=20';
+import {bindSession, sessionAmount, sessionFields} from './session.js?v=20';
+import {art} from './landscape.js?v=20';
+import {CATALOG, encounter, goalFlower, rotateSeeds} from './cultivation.js?v=20';
+import {herbarium, cabinet, visitorsPage, visitorRecord, flowerRecord, itemRecord, bookGarden, journalCover} from './garden.js?v=20';
 
 const $ = selector => document.querySelector(selector);
 const main = $('main');
 const dialog = $('dialog');
 const notice = $('#notice');
 let state, raw, page, noticeTimer, renderedDay, selectedMonth;
+let sessionSaved = false;
 const palettes = ['Sage', 'Sand', 'White', 'Blue', 'Honey', 'Lilac'];
 
 function paletteOf(value) {
@@ -66,6 +67,13 @@ function render() {
   const sections = {herbarium, cabinet, visitors:visitorsPage};
   const subview = page === 'garden' && Object.hasOwn(sections, section) && sections[section];
   main.innerHTML = subview ? subview(state, growth, which) : views[page](state, growth, selectedMonth);
+  // A session recorded in Journal can be enjoyed on the next visit to
+  // Home or Garden. Never replay for previews, purchases or ordinary reloads.
+  const plate = sessionSaved && main.querySelector('.plate .landscape, .living-garden .landscape');
+  if (plate) {
+    plate.classList.add('fresh');
+    sessionSaved = false;
+  }
   displayTimer(current(state));
   if (page === 'journal' && state.logs.length) bindJournal(main, state, growth.all);
   if (page === 'thesaurus') openThesaurus(main.firstElementChild);
@@ -122,6 +130,8 @@ function save(next, restore = false) {
 
 function commit(next, message, restore = false) {
   if (!save(next, restore)) return false;
+  if (restore) sessionSaved = false;
+  if (message?.day) sessionSaved = true;
   if (page === 'journal' && message?.day) selectedMonth = message.day.slice(0, 7);
   const previous = document.activeElement;
   dialog.close();
@@ -287,7 +297,7 @@ function logSession(initialDate = dayKey(), timer) {
       visitor && visitorNotice,
       friends.length === 1 ? friends[0].name + ' discovered' : friends.length && friends.length + ' heirloom visitors discovered'
     ].filter(Boolean).join(' · ');
-    const discovery = friends[0] ?? visitor ?? (blooms && goalFlower(next.goalFlowers, first));
+    const discovery = friends[0] ?? visitor ?? (blooms ? goalFlower(next.goalFlowers, first) : encounter(after.print));
     if (!commit(next, {type, day:date, headline, detail, discovery})) return;
     for (let i = first; i < first + blooms; i++) {
       $('.plate .goal-flower.' + goalFlower(next.goalFlowers, i).image)?.classList.add('opening');
@@ -600,6 +610,10 @@ const actions = {
   flowers: i => modal('Goal flowers', flowerRecord(state, i)),
   visitor: i => {
     const v = garden(state).visitors[i];
+    modal(v.name, visitorRecord(state,v));
+  },
+  encounter: () => {
+    const v = encounter(garden(state).print);
     modal(v.name, visitorRecord(state,v));
   },
   companion: i => {

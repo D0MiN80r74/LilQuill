@@ -173,13 +173,57 @@ export function adjustKit(state, id, balance, replace) {
 
 // One visitor per part of the garden. A fresh discovery gets the first
 // turn, then the session count rotates the others without a clock or streak.
+const ground = ['snail','wren','mouse','bluetit','hedgehog','owl','robin','goldfinch'];
 const perches = [
   ['bee','honeybee','hummingbird'],
   ['blue','brimstone','admiral','dragonfly','moth'],
-  ['snail','wren','mouse','bluetit','hedgehog','owl','robin','goldfinch'],
+  ground,
   ['ladybird'], ['firefly']
 ];
 const originalVisitors = new Set(['bee','ladybird','firefly','moth','blue','robin','goldfinch','honeybee','hummingbird']);
+
+// Count entries in the order they were saved. Time away, switching projects,
+// shopping and backdating never move the garden forwards or backwards.
+const seasons = [
+  ['Spring','appleblossom','Apple blossom'],
+  ['Summer','coreopsis','Coreopsis'],
+  ['Autumn','rowan','Rowan berries'],
+  ['Winter','wintergreen','Snowdrops and pine']
+];
+const guests = [
+  ['whitepeacock','White peacock','A white peacock paused among the flowers.'],
+  ['silverfox','Silver fox','A silver fox settled on the moss.'],
+  ['goldenstag','Golden stag','A golden stag rested at the edge of the garden.']
+];
+const visits = [0,1,0,2,0,1,0,1,0];
+const seasonLength = 12;
+const guestStep = turn => 6 + (turn * 3 % 5);
+
+export function seasonOf(print) {
+  if (print.version !== 3 || !print.sessions) return;
+  const n = print.sessions - 1;
+  const turn = Math.floor(n / seasonLength);
+  const [name, image, plant] = seasons[turn % seasons.length];
+  return {name, image, plant, turn, step:n % seasonLength};
+}
+
+// One quiet encounter per season, at a varying point. Stagger the guests
+// against the four seasons so they keep returning in different settings.
+export function encounter(print) {
+  const season = seasonOf(print);
+  if (!season || season.step !== guestStep(season.turn)) return;
+  const [image, name, need] = guests[visits[season.turn % visits.length]];
+  return {image, name, need, earned:true, kind:'encounter', metric:'sessions', at:print.sessions};
+}
+
+export function sightings(print) {
+  const season = seasonOf(print);
+  if (!season) return [];
+  return guests.filter((_,i) => {
+    const first = visits.indexOf(i);
+    return season.turn > first || (season.turn === first && season.step >= guestStep(first));
+  }).map(([,name]) => name);
+}
 
 function inSeason(print) {
   return discoveries(print).visitors.filter(v => v.earned && (v.kind !== 'evening' || print.night));
@@ -207,10 +251,11 @@ function chooseVisitors(print, last, binding) {
 
 export function visibleVisitors(print) {
   if (print.version === 1) return inSeason(print).filter(v => originalVisitors.has(v.image));
-  return VISITORS.filter(v => print.visiting.includes(v.image));
+  const guest = encounter(print);
+  return VISITORS.filter(v => print.visiting.includes(v.image) && (!guest || !ground.includes(v.image)));
 }
 
-// Endpapers keep the exact plants and visitors on show at binding time.
+// Build the original plate first. Reconstructed older books use this edition.
 export function gardenPrint(all, books, choices = {}, night = false, records = [], last, binding = false) {
   const {Writing, Editing, Planning, Research, sessions} = all;
   const goals = records.length;
@@ -231,10 +276,10 @@ export function validPrint(print) {
     || new Set(print.companions).size !== print.companions.length
     || !print.companions.every(id => itemFor(id)?.companion && planted(print.choices).includes(id)))) return false;
   const counts = ['Writing','Editing','Planning','Research','sessions','books'];
-  if (print.goals !== undefined || print.version === 2) counts.push('goals');
+  if (print.goals !== undefined || print.version >= 2) counts.push('goals');
   if (!counts.every(key => Number.isSafeInteger(print[key]) && print[key] >= 0)) return false;
   if (print.version === 1) return true;
-  if (print.version !== 2 || !Array.isArray(print.flowers)
+  if (![2,3].includes(print.version) || !Array.isArray(print.flowers)
     || print.flowers.length !== Math.min(print.goals, GOAL_FLOWERS.length)
     || !print.flowers.every((key,i) => key === GOAL_FLOWERS[i].image || key === alternates[i].image)
     || !Array.isArray(print.visiting) || print.visiting.length > perches.length) return false;

@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {sessionAmount} from '../session.js';
-import {CATALOG, VISITORS, gardenPrint, goalFlower, planted, rotateSeeds, validPrint, visibleVisitors} from '../cultivation.js';
+import {CATALOG, VISITORS, encounter, gardenPrint, goalFlower, planted, rotateSeeds, seasonOf, sightings, validPrint, visibleVisitors} from '../cultivation.js';
+import {landscape} from '../landscape.js';
 import {
   BACKUP, KEY, collectGoals, draftPace, weekReport, weekStart, weekMilestones, discoverySource, endpaper, selectGardenItem, activeLogs, calendar, dayKey, elapsed, finish, garden, newProject, pauseTimer,
   milestoneDates, monthCalendar, persist, progress, readJournal, rewardFor, timeMilestone, totals, validDay, weekOf
@@ -559,6 +560,61 @@ test('all visitors take turns without crowding the garden or changing old prints
   assert.ok(!validPrint({...print,visiting:['bee','bee']}));
   assert.ok(!validPrint({...print,visiting:['magpie']}));
   assert.ok(!validPrint({...print,goals:1,flowers:['crocus']}));
+});
+
+test('seasons repeat on saved work alone, across projects and after all discoveries', () => {
+  const s = readJournal(null);
+  assert.equal(seasonOf(garden(s).print),undefined);
+  const seen = new Set();
+  const visits = Array(12).fill(0);
+  let leaves = garden(s).balance;
+  for (let i = 0; i < 144; i++) {
+    if (i === 16) newProject(s,'Another story',50000);
+    const entry = log(10,['Planning','Research','Editing','Writing'][i%4],{
+      projectId:s.activeId, day: i%2 ? '2026-01-09' : '2026-01-01'
+    });
+    s.logs.push(entry);
+    leaves += entry.reward;
+    const {print,balance} = garden(s);
+    assert.equal(balance,leaves);
+    assert.ok(validPrint(print));
+    const turn = Math.floor(i/12);
+    assert.equal(seasonOf(print).name,['Spring','Summer','Autumn','Winter'][turn%4]);
+    const visitor = encounter(print);
+    if (visitor) {
+      visits[turn]++;
+      seen.add(visitor.name);
+      assert.equal(discoverySource(s,visitor).logIndex,i);
+      assert.ok(visibleVisitors(print).length < 5);
+      assert.ok(landscape(print).includes(visitor.image+'.webp'));
+    }
+    assert.deepEqual(new Set(sightings(print)),seen);
+    assert.deepEqual(garden(readJournal(JSON.stringify(s))).print,print);
+  }
+  assert.deepEqual(visits,Array(12).fill(1));
+  assert.deepEqual([...seen],['White peacock','Silver fox','Golden stag']);
+});
+
+test('only new books bind seasonal art and sightings, and their illustration stays fixed', () => {
+  const s = readJournal(null);
+  s.logs = Array.from({length:47},()=>log(12,'Planning'));
+  finish(s,{title:'Winter'});
+  const print = endpaper(s,0);
+  const frozen = landscape(print);
+  assert.match(frozen,/goldenstag.webp/);
+  assert.match(frozen,/wintergreen.webp/);
+  s.logs.push(log(100,'Writing',{projectId:s.activeId}));
+  s.night = !s.night;
+  assert.equal(encounter(garden(s).print),undefined);
+  assert.equal(landscape(endpaper(readJournal(JSON.stringify(s)),0)),frozen);
+  for (const version of [1,2]) {
+    s.books[0].endpaper = {...print,version};
+    const legacy = endpaper(readJournal(JSON.stringify(s)),0);
+    assert.equal(legacy.version,version);
+    assert.doesNotMatch(landscape(legacy),/seasonal|goldenstag|wintergreen/);
+  }
+  assert.ok(!validPrint({...print,version:4}));
+  assert.ok(!validPrint({...print,sessions:-1}));
 });
 
 test('goals alternate species, preserving earlier receipts and the exact garden at binding', () => {

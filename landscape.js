@@ -1,4 +1,4 @@
-import {visibleVisitors, GOAL_FLOWERS, goalFlowerName, itemFor, planted, SEED_SLOTS} from './cultivation.js?v=17';
+import {visibleVisitors, encounter, seasonOf, GOAL_FLOWERS, goalFlowerName, itemFor, planted, SEED_SLOTS} from './cultivation.js?v=20';
 import {escape} from './format.js?v=15';
 
 export function art(key) {
@@ -42,9 +42,49 @@ export function plantNames(p) {
     p.Writing >= 100000 && 'Cherry', ...planted(p.choices).map(id => itemFor(id).name)].filter(Boolean);
 }
 
+// Grow along the two margins of the illustration. After the first full
+// vine, vary the shoots and seed heads in the same space, even years later.
+function seasonalBorder(p, season) {
+  if (!season || p.sessions < 3) return {art:'', names:[]};
+  const {turn, step, image, name, plant} = season;
+  const year = Math.floor(turn / 4);
+  const names = [name, plant];
+  const layers = [];
+  const reverse = (turn + year) % 3 === 1;
+  const busy = p.goals >= 5;
+  function sprig(key, right, centre, width, height, tilt, extra) {
+    // Leave room for the tips of the stems when they lean outwards.
+    const margin = Math.max(centre, width / 2 + height * Math.sin(tilt * Math.PI / 180));
+    const x = right ? 100 - margin : margin;
+    layers.push(layer(key, x - width / 2, 12, width, height, right ? tilt : -tilt,
+      'seasonal ' + extra + (right ? ' mirror' : '')));
+  }
+  const size = (busy ? 17 : 22) + step * .38;
+  sprig(image, !reverse, 13, size, size * 1.25, 6, 'season-flower');
+  if (p.sessions >= 6) {
+    const stage = Math.min(2,turn);
+    const vine = ['sweetshoot','sweetbud','sweetpea'][stage];
+    const height = 26 + stage * 7 + step * .65 + Math.min(7,year);
+    sprig(vine, reverse, 14, (busy ? 14 : 16) + stage * 3, height, 8, 'vine');
+    names.push('Sweet pea');
+  }
+  if (turn >= 2) {
+    // A further flush of buds opens alongside the mature vine. Silver
+    // seed pods replace the stems in autumn and winter.
+    const pods = turn % 4 >= 2;
+    const shoot = pods ? 'honesty' : step < 4 ? 'sweetshoot' : step < 8 ? 'sweetbud' : 'sweetpea';
+    sprig(shoot, !reverse, 19 + year % 5, 16, 38 + (turn * 7 % 13), 9, 'seed-head');
+    if (pods) names.push('Honesty seed pods');
+  }
+  return {art:layers.reverse().join(''), names};
+}
+
 export function landscape(p) {
   const {Writing:w, Editing:e, Planning:plan, Research:r, books, choices, goals = 0} = p;
   const here = visibleVisitors(p);
+  const guest = encounter(p);
+  const season = seasonOf(p);
+  const edges = seasonalBorder(p, season);
   const flowers = p.version === 1 ? GOAL_FLOWERS.slice(0,goals).map(f => f.image) : p.flowers;
   const has = key => here.some(v => v.image === key);
   const pieces = [];
@@ -96,7 +136,7 @@ export function landscape(p) {
   // Leave the right-hand patch of moss for visiting birds and animals.
   // The first planting retains the position in early garden prints.
   const positions = [[9,9,25,29,-5], [31,11,23,32,3], [53,9,21,27,4]];
-  const tall = p.version === 2 && goals >= 5;
+  const tall = p.version >= 2 && goals >= 5;
   const flights = tall ? [[7,93,-21],[28,47,18],[84,85,-13]] :
     [[5,40,-21],[41,43,18],[66,36,-13]];
   SEED_SLOTS.forEach((key, i) => {
@@ -127,6 +167,15 @@ export function landscape(p) {
   hover('brimstone', 63, 78, 16, 16);
   hover('admiral', 63, 77, 17, 14);
   if (has('ladybird')) put('ladybird', 49, 18, 5, 5, -15);
+  if (season && has('ladybird') && p.sessions % 5 === 3) {
+    put('ladybird', 44, 21, 4, 4, 19);
+    put('ladybird', 50, 25, 3, 3, -32);
+    edges.names.push('Ladybird family');
+  }
+  if (season && has('dragonfly') && season.turn % 2 === 1) {
+    put('dragonfly', 75, tall ? 76 : 67, 14, 14, 23, 'hovering');
+    edges.names.push('Dragonfly pair');
+  }
   if (has('robin')) put('robin', tall ? 74 : 79, tall ? 16 : 11, 20, 20);
   if (has('goldfinch')) put('goldfinch', 2, 31, 17, 18);
   if (has('hummingbird')) put('hummingbird', tall ? 20 : 37, tall ? 83 : 75, 22, 22, 0, 'hovering');
@@ -144,17 +193,33 @@ export function landscape(p) {
   if (has('firefly')) {
     for (const [x,y] of [[9,40],[57,49],[89,33]]) put('firefly', x, y, 4.3, 4.3, 0, 'flicker');
   }
-  const description = [...plantNames(p), ...flowers.map(goalFlowerName),
+  const ground = [];
+  if (guest) {
+    ground.push(layer(guest.image, 68, tall ? 16 : 10, 29, 34, 0, 'guest'));
+    edges.names.push(guest.name);
+  } else if (season && season.step === (season.turn * 7 % 5) + 3) {
+    ground.push(layer('toadstools', 26 + season.turn % 4 * 10, 6, 12, 14, 0, 'mushrooms'));
+    edges.names.push('Toadstools');
+  }
+  const description = [...plantNames(p), ...flowers.map(goalFlowerName), ...edges.names,
     ...(p.companions ?? []).map(id => itemFor(id).companion.name),
     ...here.map(v => v.name)].join(', ');
   // The centre opens up at the edges as taller species arrive.
-  const inset = `${goals >= 5 ? 7 : 0}% ${goals >= 2 ? 10 : 0}% 0 ${goals >= 7 ? 11 : 0}%`;
-  return `<span class="landscape" aria-label="${escape(description)}" role="img">
+  const right = guest ? 16 : edges.art || goals >= 2 ? 10 : 0;
+  const left = goals >= 7 ? 11 : season && p.sessions >= 6 ? 9 : 0;
+  const inset = `${goals >= 5 ? 7 : 0}% ${right}% 0 ${left}%`;
+  const moment = !season ? '' : guest ? 'visit' : ground.length ? 'sprouting' :
+    season.step % 4 === 0 && edges.art ? 'flowering' :
+    here.some(v => ['robin','goldfinch','wren','bluetit','owl'].includes(v.image)) && season.step % 3 === 2 ? 'landing' :
+    has('firefly') && season.step % 2 ? 'twilight' : 'flight';
+  return `<span class="landscape ${moment}" aria-label="${escape(description)}" role="img">
     <span class="planting">
       ${border(goals, flowers, beds.back)}
       <span class="canopy" style="inset:${inset}">${pieces.slice(0,base).join('')}</span>
       ${layer('moss', 0, 0, 100, 31)}
+      ${edges.art}
       <span class="canopy" style="inset:${inset}">${pieces.slice(base).join('')}</span>
+      ${ground.join('')}
     </span>${border(goals, flowers, beds.front)}
   </span>`;
 }

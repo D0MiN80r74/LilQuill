@@ -1,4 +1,4 @@
-import {TYPES, RANKS, TIME_MILESTONES, dayKey, milestoneDates, monthCalendar, totals} from './model.js?v=17';
+import {TYPES, RANKS, TIME_MILESTONES, dayKey, milestoneDates, monthCalendar, totals} from './model.js?v=20';
 import {icon} from './icons.js?v=18';
 import {escape, words, minutes, leaves} from './format.js?v=15';
 

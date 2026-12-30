@@ -1,4 +1,4 @@
-import {adjustKit, companions, discoveries, gardenPrint, itemFor, nextAlternate, planted, validKit, validPrint} from './cultivation.js?v=17';
+import {adjustKit, companions, discoveries, gardenPrint, itemFor, nextAlternate, planted, validKit, validPrint} from './cultivation.js?v=20';
 
 // The lq2 record is extended in place. Preserve unrecognised fields and purchase
 // arrays so moving to the journal never spends (or refunds) historical leaves.
@@ -239,6 +239,8 @@ export function totals(logs) {
 
 function illustrate(s, all, friends, binding = false) {
   const print = gardenPrint(all, s.books.length, s.gardenKit?.choices, s.night, s.goalFlowers, s.logs.at(-1), binding);
+  // Only live gardens and newly bound books use the seasonal illustrations.
+  print.version = 3;
   const blooming = planted(print.choices);
   const present = friends.filter(c => !c.remaining && blooming.includes(c.id));
   if (present.length) print.companions = present.map(c => c.id);
@@ -284,8 +286,9 @@ export function discoverySource(s, item) {
   const entries = s.logs.map((log, index) => ({log, index, day:sessionDay(log)}))
     .filter(({log}) => item.metric === 'sessions'
       || (item.metric === 'minutes' ? log.type !== 'Writing' : log.type === item.metric));
-  // Heirlooms count entries added after purchase, including backdated work.
-  if (item.kind !== 'heirloom' && entries.every(e => e.day)) entries.sort((a,b) => a.day.localeCompare(b.day));
+  // Encounters and heirlooms follow save order, including backdated work.
+  if (!['heirloom','encounter'].includes(item.kind) && entries.every(e => e.day))
+    entries.sort((a,b) => a.day.localeCompare(b.day));
   let total = 0;
   for (const {log, index, day} of entries) {
     total += item.metric === 'sessions' ? 1 : log.n;

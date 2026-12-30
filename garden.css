@@ -10,6 +10,7 @@
 .piece, .landscape svg { position: absolute; pointer-events: none }
 .piece { transform-origin: center bottom; filter: saturate(.8) }
 .piece.mirror { transform: scaleX(-1) }
+.piece.guest, .piece.mushrooms { object-fit: contain; object-position: bottom }
 .planting, .canopy { position: absolute; inset: 0 }
 .landscape:has(.goal-flower) .planting { bottom: 5% }
 .landscape:has(.goal-flower) .moss { scale: 1 1.18; translate: 0 12% }
@@ -28,17 +29,30 @@
 @media (prefers-reduced-motion: no-preference) {
   .goal-flower.opening { animation: bloom .85s ease-out }
   @keyframes bloom { from { scale: .55; opacity: .18 } }
-  .living-garden .hovering, .plate .hovering { animation: alight 3.6s ease-out }
-  .living-garden .flicker, .plate .flicker { animation: glimmer 2.1s ease-in-out 2 }
-  .living-garden .flicker:nth-last-child(2) { animation-delay: .35s }
+  .fresh.visit .guest { animation: ink 1.65s ease-out }
+  .fresh.sprouting .mushrooms { animation: bloom 1.2s ease-out }
+  .fresh.flowering .season-flower { animation: open-flower 1.4s ease-out }
+  .fresh.flight .hovering:not(:has(~ .hovering)) { animation: alight 2.6s ease-out }
+  .fresh.landing :is(.robin,.goldfinch,.wren,.bluetit,.owl) { animation: land 1.35s ease-out }
+  .fresh.twilight .flicker { animation: glimmer 3s ease-in-out }
+  .fresh.twilight .flicker:nth-last-child(2) { animation-delay: .35s }
   .press .botanical { animation: ink .42s ease-out }
+  @keyframes open-flower {
+    from { opacity: .35; scale: .74 .84 }
+    75% { scale: 1.025 1 }
+  }
+  @keyframes land {
+    from { opacity: 0; translate: 35% -72% }
+    66% { translate: 0 0 }
+    79% { translate: -2% -5% }
+  }
   @keyframes alight {
-    0% { translate: 70% -65%; opacity: .12 }
-    40% { translate: 10% -20%; opacity: 1 }
-    66% { translate: -8% -32% }
+    0% { translate: -45% 50%; opacity: .12 }
+    40% { translate: -24% -8%; opacity: 1 }
+    66% { translate: -8% 14% }
     100% { translate: 0 0 }
   }
-  @keyframes glimmer { 40% { opacity: .3 } }
+  @keyframes glimmer { 35% { translate: 90% -130%; opacity: .3 } 68% { translate: 25% -70% } }
   @keyframes ink { from { opacity: .15 } }
 }
 .garden-heading { border: 0; padding: 41px 0 12px }

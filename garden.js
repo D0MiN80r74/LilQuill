@@ -1,15 +1,15 @@
-import {STAGES, discoverySource, endpaper} from './model.js?v=17';
-import {CATALOG, SPECIES, VISITORS, itemFor, goalFlower, SEED_SLOTS, planted,
-  COMPANION_SESSIONS, canRotate, proposedChoices} from './cultivation.js?v=17';
-import {art, landscape} from './landscape.js?v=17';
-import {activityCollection} from './activity.js?v=18';
+import {STAGES, discoverySource, endpaper} from './model.js?v=20';
+import {CATALOG, SPECIES, VISITORS, itemFor, goalFlower, SEED_SLOTS, planted, encounter, sightings, visibleVisitors,
+  COMPANION_SESSIONS, canRotate, proposedChoices} from './cultivation.js?v=20';
+import {art, landscape} from './landscape.js?v=20';
+import {activityCollection} from './activity.js?v=20';
 import {icon, divider} from './icons.js?v=18';
 import {escape, leaves, minutes, num, words} from './format.js?v=15';
 
 const gardenLink = '<a href="#garden" class="link"><span class="back">' + icon('arrow',17) + '</span> Garden</a>';
 const plateNo = i => ['I','II','III','IV','V','VI','VII','VIII','IX'][i];
 const specimenImage = (key, alt = '') => `<img class="botanical ${key}" src="${art(key)}" alt="${alt}">`;
-const visitorsLink = (v, caption) => `<button class="next-visitor" data-action="visitor" data-index="${VISITORS.findIndex(item => item.image === v.image)}">
+const visitorsLink = (v, caption) => `<button class="next-visitor" data-action="${v.kind === 'encounter' ? 'encounter' : 'visitor'}" data-index="${VISITORS.findIndex(item => item.image === v.image)}">
   <span class="next-text"><small class="kicker">${caption}</small><strong>${v.name}</strong>
     <span>${v.earned ? 'View discovery' : toGo(v)}</span>
     ${v.earned ? '' : `<span class="rail"><span style="width:${100*v.value/v.at}%"></span></span>`}
@@ -38,13 +38,13 @@ export function gardenPage(s, data) {
   const {print, visitors, next} = data;
   const collected = visitors.filter(v => v.earned);
   const discovered = data.companions.filter(c => c.earned).length;
-  const feature = next ?? collected.find(v => print.visiting.includes(v.image));
+  const feature = encounter(print) ?? next ?? collected.find(v => print.visiting.includes(v.image));
   return `<div class="page-title garden-heading"><h1>Garden</h1>
     <a class="link" href="#garden/herbarium">Herbarium ${icon('arrow',19)}</a></div>
     <div class="garden-layout">
       <div class="living-garden">${landscape(print)}</div>
       <div class="garden-actions">
-        ${visitorsLink(feature, next ? 'Next visitor' : 'Visiting now')}
+        ${visitorsLink(feature, feature.earned ? 'Visiting now' : 'Next visitor')}
         <a class="garden-row" href="#garden/visitors">Visitors <small>${discovered ? (discovered + collected.length) + ' discovered' : collected.length + ' of ' + visitors.length}</small>${icon('right',17)}</a>
         <button class="garden-row" data-action="flowers" data-index="0">Goal flowers
           <small>${print.goals ? num(print.goals) + ' earned' : 'How to grow'}</small>${icon('right',17)}</button>
@@ -84,7 +84,9 @@ export function flowerRecord(s, offset) {
 }
 
 export function visitorsPage(s, {visitors, print, companions}) {
-  const now = v => print.visiting.includes(v.image);
+  const present = visibleVisitors(print);
+  const now = v => present.some(item => item.image === v.image);
+  const seen = sightings(print);
   const undiscovered = visitors.filter(v => !v.earned && v.kind !== 'secret')
     .sort((a,b) => b.value / b.at - a.value / a.at);
   const hidden = visitors.filter(v => !v.earned && v.kind === 'secret').length;
@@ -97,7 +99,8 @@ export function visitorsPage(s, {visitors, print, companions}) {
         </button>`).join('')}</div></section>`;
   }
   return `<div class="page-title garden-heading"><h1>Visitors</h1>${gardenLink}</div>
-    <p>Visitors take turns after each session. Every discovery stays here.</p>
+    <p>${seen.length ? 'You’ve also seen ' + new Intl.ListFormat('en-GB').format(seen.map(name => 'a ' + name.toLowerCase())) + '.' :
+      'Visitors take turns after each session. Every discovery stays here.'}</p>
     ${group('In your garden', visitors.filter(now))}
     ${companions.length ? `<section class="visitor-group"><h2>Heirloom visitors</h2>
       <div class="visitor-grid">${companions.map((c,i) =>
