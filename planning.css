@@ -19,6 +19,38 @@
 .review-record { gap: 6px }
 
 /* Session notes and the handoff to the next session */
+/* Keep Save and Close in reach as the next-step fields expand. */
+dialog[open]:has(.session-entry), form:has(.session-entry) {
+  display: flex;
+  flex-direction: column;
+}
+form:has(.session-entry) { min-height: 0 }
+.session-entry {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-padding-block: 12px;
+  margin: 0 -12px;
+  padding: 0 12px 6px;
+}
+.session-entry .subtitle { margin-bottom: 10px }
+.session-entry ~ .primary { margin-top: 10px; flex: none }
+.session-entry .amount-label { flex-wrap: wrap; margin-top: 8px }
+.session-entry #unit { margin: 0 }
+.word-method { position: relative; color: var(--accent) }
+.word-method select {
+  appearance: none; field-sizing: content; border: 0; border-radius: 0; background: none;
+  padding: 0 22px 0 0; width: auto; min-height: 44px; margin: 0;
+  font-size: .94rem; font-weight: 600; cursor: pointer;
+}
+.word-method option { background: var(--paper); color: var(--ink) }
+.word-method svg { position: absolute; right: 0; top: 50%; translate: 0 -50%; pointer-events: none }
+#session-preview { margin: 9px 0 0; font-size: .86rem; font-variant-numeric: tabular-nums }
+.session-entry > .session-meta label, .session-note { margin-top: 12px }
+.session-note textarea { field-sizing: content; max-height: 9rem; resize: vertical }
+.session-entry .session-step summary { padding: 10px 0 }
+.session-entry .session-step .option { align-items: flex-start; padding: 9px 0 4px }
+.session-entry .session-step .option input { margin-top: 2px }
+.session-entry .session-step em { margin-top: 1px }
 .session-meta { display: flex; gap: 14px; align-items: flex-end }
 .session-meta label { min-width: 0; flex: 1 }
 .session-meta input[type=date] { min-width: 0; width: 100% }
@@ -107,11 +139,23 @@
   .session-actions .primary { font-size: .93rem; gap: 5px }
   .session-actions .plain { font-size: .81rem; gap: 4px }
   .session-meta { display: block }
+  .session-entry > .session-meta { display: flex; gap: 8px }
+  .session-entry > .session-meta input { padding-inline: 5px }
+  .session-entry > .session-meta .writing-time { flex-basis: 41% }
+  .writing-time small { display: block; line-height: 1.2 }
   .plan-fields .stamp { width: 21px }
   .plan-fields label, .weekly-list strong, .weekly-list .row { font-size: .83rem }
   .plan-fields label span { grid-template-columns: minmax(0,1fr) 37px; gap: 5px }
   .plan-fields input, .plan-fields select { padding-inline: 5px }
   .week-headline, .week-review .dates strong { font-size: .82rem }
+}
+@media (max-height: 710px) {
+  dialog[open]:has(.session-entry) { max-height: 96dvh; padding-block: 10px 16px }
+  .session-entry .subtitle, .session-entry .types { margin-block: 3px }
+  .session-entry .amount-label { margin-top: 2px }
+  .session-entry > .session-meta label, .session-note { margin-top: 7px }
+  .session-entry .session-step, .session-entry .session-step details { margin-top: 5px }
+  .session-entry ~ .primary { margin-top: 4px }
 }
 
 /* Only show note and project filters when the writer asks for them. */

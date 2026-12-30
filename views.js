@@ -1,8 +1,8 @@
-import {gardenPage, journalCover} from './garden.js?v=15';
+import {gardenPage, journalCover} from './garden.js?v=16';
 import {art, landscape} from './landscape.js?v=15';
-import {thisWeek, nextStepButton, writingStats, paceNote} from './planning.js?v=15';
-import {monthView} from './activity.js?v=15';
-import {STAGES, TIMED_TYPES, TYPES, activeLogs, weekReport, current, dayKey, monthCalendar, progress, sessionDay, totals} from './model.js?v=15';
+import {thisWeek, nextStepButton, writingStats, paceNote} from './planning.js?v=16';
+import {monthView} from './activity.js?v=16';
+import {STAGES, TIMED_TYPES, TYPES, activeLogs, weekReport, current, dayKey, monthCalendar, progress, sessionDay, totals} from './model.js?v=16';
 import {icon, divider} from './icons.js?v=4';
 import {thesaurus, bindThesaurus} from './thesaurus.js?v=15';
 import {escape, num, words, minutes, percent} from './format.js?v=15';
@@ -114,7 +114,9 @@ function timeSummary(time) {
     ${tracked.map(({type, logged, target}) =>
       `<span><span>${icon(type.toLowerCase(), 15)}${type}</span>
         <strong>${minutes(logged)}${target ? ' / ' + minutes(target) : ''}
-        ${target && logged >= target ? icon('check', 15) + '<span class="sr">Goal met</span>' : ''}</strong></span>`
+        ${target && logged >= target ? icon('check', 15) + '<span class="sr">Goal met</span>' : ''}</strong>
+        ${target ? `<span class="time-line" aria-hidden="true"><i style="width:${Math.min(100,100*logged/target)}%"></i></span>` : ''}
+      </span>`
     ).join('')}
   </button>`;
 }

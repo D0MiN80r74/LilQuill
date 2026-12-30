@@ -1036,6 +1036,122 @@ async function narrowLayouts() {
   console.log('Passed narrow layouts, long titles and over-goal counts');
 }
 
+async function sessionEntry(width, height) {
+  const page = await open(width,height);
+  const press = name => click(page,name);
+  const shot = name => capture(page,name);
+  const choose = name => page.locator('.types label').filter({hasText:name}).click();
+  const amount = page.locator('#amount');
+  const method = page.getByRole('combobox',{name:'Word count method'});
+  const preview = () => page.locator('#session-preview').innerText();
+  const original = {
+    version:3, title:'The Salt Garden', goal:50000, activeId:'first',
+    palette:width === 320 ? 'sand' : 'blue', night:width === 390,
+    projects:[{id:'first',title:'The Salt Garden',goal:50000,timeGoals:{Editing:2400}},
+      {id:'second',title:'Autumn',goal:80000}],
+    weeklyPlans:{'2026-05-11':{targets:{Research:60}}},
+    logs:[{type:'Writing',n:17000,reward:850,date:'2026-05-03',projectId:'first'},
+      {type:'Writing',n:6800,reward:340,date:'2026-05-04',projectId:'second'},
+      {type:'Editing',n:2040,reward:1020,date:'2026-05-08',projectId:'first'},
+      {type:'Research',n:15,reward:7,date:'2026-05-11',projectId:'first'}]
+  };
+  await seed(page,JSON.stringify(original));
+  await press('Log session');
+  assert.equal(await method.inputValue(),'added');
+  await amount.fill('500');
+  assert.equal(await preview(),'17,500 of 50,000 words · 35%');
+  await choose('Editing');
+  assert.equal(await amount.inputValue(),'');
+  await amount.fill('30');
+  assert.match(await preview(),/34h 30m of 40h/);
+  await shot('edit-preview');
+  await choose('Research');
+  await amount.fill('20');
+  assert.equal(await preview(),'35 min of 1h this week');
+  await page.fill('[name=date]', '2026-05-06');
+  assert.equal(await preview(),'35 min on this draft');
+  await page.fill('[name=date]', '2026-05-15');
+  await choose('Editing');
+  assert.equal(await amount.inputValue(),'30');
+  await choose('Writing');
+  assert.equal(await amount.inputValue(),'500');
+  await method.selectOption('total');
+  assert.equal(await amount.inputValue(),'');
+  for (const invalid of ['0','16999','17000','17001.5','117001']) {
+    await amount.fill(invalid);
+    await press('Save session');
+    assert.deepEqual(await read(page),original);
+  }
+  await amount.evaluate(input => {
+    const clipboardData = new DataTransfer();
+    clipboardData.setData('text/plain','17,500');
+    input.dispatchEvent(new ClipboardEvent('paste',{clipboardData,cancelable:true}));
+  });
+  assert.equal(await amount.inputValue(),'17500');
+  assert.equal(await preview(),'+500 words from 17,000 · 35%');
+  await shot('count-preview');
+  await press('Save session');
+  const after = await read(page);
+  assert.equal(after.logs.length,5);
+  assert.equal(after.logs.at(-1).n,500);
+  assert.equal(after.logs.at(-1).reward,25);
+  assert.equal(after.logs.at(-1).projectId,'first');
+  assert.equal(after.projects[0].wordMode,'total');
+  assert.equal(after.projects[1].wordMode,undefined);
+  assert.deepEqual(after.logs.slice(0,4),original.logs);
+  await page.reload();
+  assert.equal(await page.locator('.percent').innerText(),'35%');
+  assert.equal(await page.locator('.time-line i').evaluate(el => el.style.width),'85%');
+  await shot('draft-progress');
+  await press('Log session');
+  assert.equal(await method.inputValue(),'total');
+  await amount.fill('17500');
+  await press('Save session');
+  assert.deepEqual(await read(page),after);
+  await amount.fill('');
+  await page.locator('.session-step summary').click();
+  await page.fill('[name=stepDay]','2026-05-17');
+  assert.equal(await button(page,'Start timer').count(),0);
+  await page.fill('[name=stepDay]','');
+  await press('Start timer');
+  await page.clock.setFixedTime(new Date('2026-05-15T12:10:00Z'));
+  await page.reload();
+  await page.locator('#timing button').click();
+  await press('Review session');
+  assert.equal(await method.inputValue(),'total');
+  assert.equal(await page.inputValue('[name=writingMinutes]'),'10');
+  await amount.fill('17750');
+  await page.locator('[name=type]').selectOption('Planning');
+  assert.equal(await amount.inputValue(),'10');
+  assert.equal(await method.count(),0);
+  await page.locator('[name=type]').selectOption('Writing');
+  assert.equal(await amount.inputValue(),'17750');
+  assert.match(await preview(),/^\+250 words/);
+  await press('Save session');
+  const session = (await read(page)).logs.at(-1);
+  assert.equal(session.n,250);
+  assert.equal(session.writingMinutes,10);
+  await press('Log session');
+  await method.selectOption('added');
+  await amount.fill('250');
+  await press('Save session');
+  assert.equal((await read(page)).projects[0].wordMode,undefined);
+  await press('Log session');
+  assert.equal(await method.inputValue(),'added');
+  await page.locator('.session-step summary').click();
+  await page.fill('[name=step]','Return to the lighthouse.');
+  if (width < 600) await page.setViewportSize({width,height:430});
+  await page.locator('[name=stepDay]').focus();
+  await layout(page);
+  for (const name of ['Save session','Close']) {
+    const box = await button(page,name).boundingBox();
+    assert.ok(box.y >= 0 && box.y+box.height <= page.viewportSize().height);
+  }
+  await page.close();
+  console.log('Passed total entry, safe previews, activity changes and timed word counts',width);
+}
+
+
 async function appearance(width,height) {
   const page = await open(width,height);
   const press = name => click(page,name);
@@ -1397,6 +1513,9 @@ async function livingGarden(width, height) {
 
 try {
   await planning(390, 844);
+  await sessionEntry(390, 844);
+  await sessionEntry(1280, 900);
+  await sessionEntry(320, 640);
   await appearance(390, 844);
   await appearance(1280, 900);
   await goalGarden(390, 844);

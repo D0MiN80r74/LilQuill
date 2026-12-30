@@ -2,16 +2,17 @@ import {
   KEY, TYPES, TIMED_TYPES, STAGES, activeLogs, current, dayKey, finish, garden, newProject, persist,
   weekReport, weekStart, weekMilestones, collectGoals,
   monthCalendar, pauseTimer, progress, readJournal, rewardFor, selectGardenItem, selectProject, sessionDay, timeMilestone, totals, validDay
-} from './model.js?v=15';
-import {views, bindThesaurus, bindHistory, action, covers, cover, dateLabel, stats, projectProgress, timeGoalFields} from './views.js?v=15';
-import {dayOptions, planFields, reflectionFields, reviewPanel, sessionStep, stepFields} from './planning.js?v=15';
+} from './model.js?v=16';
+import {views, bindThesaurus, bindHistory, action, covers, cover, dateLabel, stats, projectProgress, timeGoalFields} from './views.js?v=16';
+import {dayOptions, planFields, reflectionFields, reviewPanel, stepFields} from './planning.js?v=16';
 import {escape, num, leaves, minutes, words, percent} from './format.js?v=15';
 import {icon} from './icons.js?v=4';
-import {dailyRecord, flowers, milestoneRecord, monthView, stamp as flowerStamp} from './activity.js?v=15';
-import {clockText, displayTimer, timerView} from './stopwatch.js?v=15';
+import {dailyRecord, flowers, milestoneRecord, monthView, stamp as flowerStamp} from './activity.js?v=16';
+import {displayTimer, timerView} from './stopwatch.js?v=16';
+import {bindSession, sessionAmount, sessionFields} from './session.js?v=16';
 import {art} from './landscape.js?v=15';
 import {CATALOG, goalFlower} from './cultivation.js?v=15';
-import {herbarium, cabinet, visitorsPage, visitorRecord, flowerRecord, itemRecord, bookGarden, journalCover} from './garden.js?v=15';
+import {herbarium, cabinet, visitorsPage, visitorRecord, flowerRecord, itemRecord, bookGarden, journalCover} from './garden.js?v=16';
 
 const $ = selector => document.querySelector(selector);
 const main = $('main');
@@ -160,9 +161,10 @@ function startTimer() {
   const form = new FormData($('dialog form'));
   const type = form.get('type');
   if (current(state).timer || !TYPES.includes(type) || form.get('amount') || form.get('date') !== dayKey()
-    || form.get('writingMinutes') || form.get('done') || form.get('step')?.trim()) return;
+    || form.get('writingMinutes') || form.get('done') || form.get('step')?.trim() || form.get('stepDay')) return;
   const next = structuredClone(state);
   current(next).timer = {type, day:dayKey(), startedAt:Date.now(), elapsedMs:0, note:form.get('note')};
+  if (form.has('wordMode')) current(next).timer.wordMode = form.get('wordMode');
   if (commit(next)) showTimer();
 }
 
@@ -189,33 +191,20 @@ function discardTimer() {
 function logSession(initialDate = dayKey(), timer) {
   const project = current(state);
   const initialType = timer?.type ?? (initialDate === dayKey() ? project.nextStep?.type : null) ?? 'Writing';
-  const choices = `<fieldset class="types"><legend class="sr">Activity</legend>${TYPES.map(type =>
-      `<label><input type="radio" name="type" value="${type}" ${type === initialType ? 'checked' : ''}>
-        <span>${icon(type.toLowerCase(), 17)}${type}</span></label>`).join('')}</fieldset>`;
-  modal(timer ? 'Review session' : 'Log session', `<p class="subtitle">${escape(state.title)}</p>
-    ${timer ? `<p>Timer paused at ${clockText(timer)}. Choose the activity that best fits the work you did.</p>
-      <label>Activity for this session<select name="type">${TYPES.map(type =>
-        `<option ${type === initialType ? 'selected' : ''}>${type}</option>`).join('')}</select></label>` : choices}
-    <div class="amount-label"><label id="unit" for="amount">Words written</label>
-      <button type="button" class="link" hidden data-action="startTimer">Start timer</button>
-    </div>
-    <input name="amount" id="amount" type="number" min="1" max="100000" step="1" inputmode="numeric" required autofocus>
-    <div class="session-meta">
-      <label>Session date<input name="date" type="date" required max="${dayKey()}" value="${initialDate}"></label>
-      <label class="writing-time">Minutes <small>(optional)</small><input name="writingMinutes" type="number" step="1" min="1" max="1440" inputmode="numeric"></label>
-    </div>
-    <label>Note <small>(optional)</small><textarea name="note" rows="2" maxlength="1000">${escape(timer?.note)}</textarea></label>
-    ${sessionStep(project,initialType)}`,
-  ({type, amount, date, note, writingMinutes, done, step, stepType, stepDay}) => {
-    const n = Number(amount);
+  const previous = totals(activeLogs(state));
+  modal(timer ? 'Review session' : 'Log session', sessionFields(project, initialType, initialDate, timer),
+  ({type, amount, wordMode, date, note, writingMinutes, done, step, stepType, stepDay}) => {
+    const n = sessionAmount(type,amount,wordMode,previous.Writing);
     const writing = type === 'Writing';
-    if (!TYPES.includes(type) || !Number.isInteger(n) || n < 1 || n > (writing ? 100000 : 1440)) {
-      return error('Please enter a whole number within the session limit.');
-    }
+    if (n === null) return error('Please enter a whole number within the session limit.');
     if (!validDay(date) || date > dayKey()) return error('Choose today or a past date.');
     const before = garden(state);
     const next = structuredClone(state);
     if (timer) delete current(next).timer;
+    if (writing) {
+      if (wordMode === 'total') current(next).wordMode = wordMode;
+      else delete current(next).wordMode;
+    }
     const stamp = date === dayKey() ? new Date() : new Date(date + 'T12:00:00');
     const reward = rewardFor(type, n);
     const entry = {n, type, reward, projectId: state.activeId, date: stamp.toLocaleDateString(),
@@ -284,58 +273,7 @@ function logSession(initialDate = dayKey(), timer) {
     if (grown) $('.plate')?.classList.add('unfold');
     chime();
   }, 'Save session');
-  const setUnit = type => {
-    const writing = type === 'Writing';
-    $('#unit').textContent = writing ? 'Words written' : 'Minutes spent ' +
-      (type === 'Research' ? 'researching' : type.toLowerCase());
-    $('#amount').max = writing ? 100000 : 1440;
-    $('.writing-time').hidden = !writing;
-    $('[name=writingMinutes]').disabled = !writing;
-    if (!$('[name=step]').value.trim()) $('[name=stepType]').value = type;
-    $('dialog textarea').placeholder = {
-      Writing: 'Where did you leave off?', Editing: 'Which passage did you refine?',
-      Planning: 'What did you decide?', Research: 'What did you discover?'
-    }[type];
-  };
-  setUnit(initialType);
-  const done = $('dialog [name=done]');
-  if (done) done.onchange = () => {
-    $('.session-step details').hidden = !done.checked;
-  };
-  if (timer) {
-    const duration = $('[name=writingMinutes]');
-    const amount = $('#amount');
-    let typedWords = '';
-    let time = timer.elapsedMs >= 60000 && timer.elapsedMs <= 86400000 ? Math.round(timer.elapsedMs / 60000) : '';
-    if (initialType === 'Writing') duration.value = time;
-    else amount.value = time;
-    // Never reinterpret a number of words as minutes when changing activity.
-    $('dialog [name=type]').onchange = event => {
-      if (duration.disabled) time = amount.value;
-      else {
-        typedWords = amount.value;
-        time = duration.value;
-      }
-      setUnit(event.target.value);
-      duration.value = time;
-      amount.value = duration.disabled ? time : typedWords;
-    };
-    return;
-  }
-  const updateStart = () => {
-    const fields = new FormData($('dialog form'));
-    const canStart = !project.timer && fields.get('date') === dayKey() && !fields.get('amount')
-      && !fields.get('writingMinutes') && !fields.get('done') && !fields.get('step').trim();
-    $('[data-action=startTimer]').hidden = !canStart;
-  };
-  $('dialog form').oninput = updateStart;
-  updateStart();
-  $('.types').onchange = event => {
-    setUnit(event.target.value);
-    $('#amount').value = '';
-    updateStart();
-    $('#amount').focus();
-  };
+  bindSession($('dialog form'), state, project, previous, timer);
 }
 
 function manuscripts() {

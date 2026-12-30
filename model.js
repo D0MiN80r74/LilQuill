@@ -376,8 +376,10 @@ function validPlans(plans) {
 
 function validProject(p) {
   return p && nonempty(p.id) && nonempty(p.title) && integer(p.goal, 1)
+    && optional(p.wordMode, mode => mode === 'total')
     && optional(p.draftBy, validDay) && optional(p.nextStep, validStep)
     && optional(p.timer, t => t && TYPES.includes(t.type) && validDay(t.day)
+      && optional(t.wordMode, mode => t.type === 'Writing' && ['added','total'].includes(mode))
       && string(t.note) && t.note.length <= 1000 && integer(t.elapsedMs)
       && (t.startedAt === null || integer(t.startedAt, 0, 8640000000000000)))
     && optional(p.timeGoals, goals => goals && typeof goals === 'object' && !Array.isArray(goals)

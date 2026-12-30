@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
+import {sessionAmount} from '../session.js';
 import {VISITORS, gardenPrint, goalFlower, validPrint, visibleVisitors} from '../cultivation.js';
 import {
   BACKUP, KEY, collectGoals, draftPace, weekReport, weekStart, weekMilestones, discoverySource, endpaper, selectGardenItem, activeLogs, calendar, dayKey, elapsed, finish, garden, newProject, pauseTimer,
@@ -541,5 +542,36 @@ test('optional return dates are local calendar days and survive finishing a book
   finish(s,{title:'A journey'});
   assert.deepEqual(readJournal(JSON.stringify(s)).books.at(-1).nextStep,nextStep);
   nextStep.plannedDay = '2027-02-29';
+  assert.throws(()=>readJournal(JSON.stringify(s)));
+});
+
+test('manuscript totals award only the increase and apply the word limit to the session', () => {
+  const previous = 155600;
+  assert.equal(sessionAmount('Writing','155900','total',previous),300);
+  assert.equal(sessionAmount('Writing','300','added',previous),300);
+  assert.equal(sessionAmount('Writing','300',undefined,0),300);
+  assert.equal(sessionAmount('Writing','255600','total',previous),100000);
+  for (const entry of ['155600','155599','155600.5','255601','','-20','NaN']) {
+    assert.equal(sessionAmount('Writing',entry,'total',previous),null);
+  }
+  assert.equal(sessionAmount('Writing',2000,'unknown',previous),null);
+  for (const type of ['Editing','Research','Planning']) {
+    assert.equal(sessionAmount(type,'15','total',previous),15);
+    assert.equal(sessionAmount(type,'1441',undefined,previous),null);
+  }
+});
+
+test('count methods round-trip with their manuscript and a paused writing timer', () => {
+  const s = readJournal(raw);
+  const project = s.projects[0];
+  project.wordMode = 'total';
+  project.timer = {type:'Writing',wordMode:'added',note:'',day:'2026-05-12',startedAt:null,elapsedMs:60000};
+  newProject(s,'Second story',50000);
+  assert.equal(s.projects.find(p=>p.id===s.activeId).wordMode,undefined);
+  assert.deepEqual(readJournal(JSON.stringify(s)),s);
+  project.timer.wordMode = 'wrong';
+  assert.throws(()=>readJournal(JSON.stringify(s)));
+  delete project.timer;
+  project.wordMode = 'wrong';
   assert.throws(()=>readJournal(JSON.stringify(s)));
 });
